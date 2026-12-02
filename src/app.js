@@ -9,7 +9,7 @@ import {
   pullFromCloud,
   subscribeCloudChanges
 } from './storage.js';
-import { APP_VERSION, checkForUpdates } from './updater.js';
+import { APP_VERSION, checkForUpdates, isAndroidDevice } from './updater.js';
 
 const initial = loadSavedData();
 
@@ -545,14 +545,18 @@ function closeAddModal() {
 
 function updateModalPreview() {
   const cat = document.getElementById('input-cat').value;
-  const peso = parseFloat(document.getElementById('input-peso').value) || 0;
+  const qtd = Math.max(1, parseInt(document.getElementById('input-qtd').value, 10) || 1);
+  const pesoUnit = parseFloat(document.getElementById('input-peso').value) || 0;
+  const pesoTotal = pesoUnit * qtd;
   const preco = parseFloat(document.getElementById('input-preco').value) || 0;
   const regra = appState.regras[cat];
 
-  const liquido = peso * regra.fatorCoccao;
+  const liquido = pesoTotal * regra.fatorCoccao;
   const dias = liquido / regra.consumoDiario;
   const custoDia = dias > 0 ? preco / dias : 0;
 
+  document.getElementById('prev-bruto').textContent =
+    qtd > 1 ? `${qtd}× ${pesoUnit}g = ${Math.round(pesoTotal)}g` : `${Math.round(pesoTotal)}g`;
   document.getElementById('prev-liquido').textContent = `${Math.round(liquido)}g prontos`;
   document.getElementById('prev-dias').textContent = `+${dias.toFixed(1).replace('.', ',')} dias`;
   document.getElementById('prev-custo-dia').textContent = `${formatBRL(custoDia)} / dia`;
@@ -560,24 +564,29 @@ function updateModalPreview() {
 
 function handleAddItem(e) {
   e.preventDefault();
-  const nome = document.getElementById('input-nome').value.trim();
+  const nomeBase = document.getElementById('input-nome').value.trim();
   const categoria = document.getElementById('input-cat').value;
-  const peso = parseFloat(document.getElementById('input-peso').value);
-  const valorPago = parseFloat(document.getElementById('input-preco').value);
+  const qtd = Math.max(1, parseInt(document.getElementById('input-qtd').value, 10) || 1);
+  const pesoUnit = parseFloat(document.getElementById('input-peso').value);
+  const valorPago = parseFloat(document.getElementById('input-preco').value) || 0;
 
-  if (!nome || peso <= 0) return;
+  if (!nomeBase || !pesoUnit || pesoUnit <= 0) return;
+
+  const pesoTotal = Math.round(pesoUnit * qtd);
+  const nome = qtd > 1 ? `${nomeBase} (${qtd}× ${pesoUnit}g)` : nomeBase;
 
   appState.estoque.unshift({
     id: Date.now(),
     nome,
     categoria,
-    pesoBrutoInicial: peso,
-    pesoBrutoAtual: peso,
+    pesoBrutoInicial: pesoTotal,
+    pesoBrutoAtual: pesoTotal,
     valorPago
   });
 
   persistState();
   document.getElementById('input-nome').value = '';
+  document.getElementById('input-qtd').value = '1';
   closeAddModal();
   renderAll();
   switchTab('despensa');
@@ -671,6 +680,10 @@ async function promptInstallPWA() {
 // INICIALIZAÇÃO & EVENT LISTENERS
 // =========================================================
 function init() {
+  if (isAndroidDevice()) {
+    document.body.classList.add('is-android');
+  }
+
   // Navegação
   document.querySelectorAll('.nav-btn-desktop, .nav-btn-mobile').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
@@ -752,7 +765,7 @@ function init() {
 
   // Modal form
   document.getElementById('form-add-item').addEventListener('submit', handleAddItem);
-  ['input-cat', 'input-peso', 'input-preco'].forEach((id) => {
+  ['input-cat', 'input-qtd', 'input-peso', 'input-preco'].forEach((id) => {
     document.getElementById(id).addEventListener('input', updateModalPreview);
     document.getElementById(id).addEventListener('change', updateModalPreview);
   });

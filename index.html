@@ -128,7 +128,7 @@
     <main class="flex-1 flex flex-col overflow-hidden bg-creme">
 
       <!-- Header Superior do App -->
-      <header class="px-4 sm:px-8 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex items-center justify-between gap-3 border-b border-pessego/60 shrink-0 bg-creme/95 backdrop-blur-sm z-20">
+      <header class="safe-top px-4 sm:px-8 sm:pt-5 pb-3.5 sm:pb-4 flex items-center justify-between gap-3 border-b border-pessego/60 shrink-0 bg-creme/95 backdrop-blur-sm z-20">
         <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
             <h2 id="page-title" class="text-xl sm:text-2xl font-extrabold text-vinho tracking-tight truncate">Visão Geral</h2>
@@ -354,11 +354,11 @@
                 <div class="grid grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-vinho/80 mb-1">Preço (R$)</label>
-                    <input type="number" id="gond-a-preco" value="14.90" step="0.10" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                    <input type="number" id="gond-a-preco" value="14.90" min="0" step="any" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-vinho/80 mb-1">Peso Bruto (g)</label>
-                    <input type="number" id="gond-a-peso" value="1000" step="50" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                    <input type="number" id="gond-a-peso" value="1000" min="1" step="any" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
                   </div>
                 </div>
                 <div>
@@ -398,11 +398,11 @@
                 <div class="grid grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs font-bold text-vinho/80 mb-1">Preço (R$)</label>
-                    <input type="number" id="gond-b-preco" value="18.90" step="0.10" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                    <input type="number" id="gond-b-preco" value="18.90" min="0" step="any" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-vinho/80 mb-1">Peso Bruto (g)</label>
-                    <input type="number" id="gond-b-peso" value="1000" step="50" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                    <input type="number" id="gond-b-peso" value="1000" min="1" step="any" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
                   </div>
                 </div>
                 <div>
@@ -482,27 +482,36 @@
           <input type="text" id="input-nome" required placeholder="Ex: Patinho Moído, Aveia, Ovos..." class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-bold text-vinho focus:outline-none focus:border-tomate">
         </div>
 
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Categoria / Regra</label>
+          <select id="input-cat" class="w-full px-3.5 py-3 rounded-2xl bg-white border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate">
+            <option value="Proteína">🥩 Proteína (0.75x)</option>
+            <option value="Carboidrato">🍚 Carboidrato (2.5x)</option>
+            <option value="Mercearia">☕ Mercearia (1.0x)</option>
+          </select>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-extrabold text-vinho mb-1">Categoria / Regra</label>
-            <select id="input-cat" class="w-full px-3.5 py-3 rounded-2xl bg-white border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate">
-              <option value="Proteína">🥩 Proteína (0.75x)</option>
-              <option value="Carboidrato">🍚 Carboidrato (2.5x)</option>
-              <option value="Mercearia">☕ Mercearia (1.0x)</option>
-            </select>
+            <label class="block text-xs font-extrabold text-vinho mb-1">Quantidade (unid.)</label>
+            <input type="number" id="input-qtd" required value="1" min="1" step="1" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
           </div>
           <div>
-            <label class="block text-xs font-extrabold text-vinho mb-1">Peso Comprado (g)</label>
-            <input type="number" id="input-peso" required value="1000" min="50" step="50" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+            <label class="block text-xs font-extrabold text-vinho mb-1">Peso unitário (g)</label>
+            <input type="number" id="input-peso" required value="1000" min="1" step="any" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
           </div>
         </div>
 
         <div>
           <label class="block text-xs font-extrabold text-vinho mb-1">Valor Total Pago (R$)</label>
-          <input type="number" id="input-preco" required value="34.90" min="0.50" step="0.10" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+          <input type="number" id="input-preco" required value="34.90" min="0" step="any" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
         </div>
 
         <div class="bg-pessego/65 border border-coral/40 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-vinho/80">Peso bruto total:</span>
+            <strong id="prev-bruto" class="font-extrabold text-vinho">1.000g</strong>
+          </div>
           <div class="flex items-center justify-between text-xs">
             <span class="font-bold text-vinho/80">Rendimento líquido estimado:</span>
             <strong id="prev-liquido" class="font-extrabold text-vinho">750g prontos</strong>

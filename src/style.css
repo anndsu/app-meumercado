@@ -117,7 +117,13 @@ input[type=range]::-webkit-slider-thumb:hover {
   animation: syncPulse 2.2s infinite ease-in-out;
 }
 
-/* Safe area para celulares com barra de gestos */
+/* Safe area para celulares com barra de status e barra de gestos */
+.safe-top {
+  padding-top: max(1rem, env(safe-area-inset-top));
+}
+body.is-android .safe-top {
+  padding-top: max(2.4rem, env(safe-area-inset-top));
+}
 .safe-bottom {
   padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
 }
