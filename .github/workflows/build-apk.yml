@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
 
 jobs:
   build-apk:
@@ -37,9 +41,21 @@ jobs:
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
           ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../Meu-Mercado.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: meu-mercado-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Meu-Mercado.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Meu Mercado v1.0.0
+          body: |
+            ### Meu Mercado v1.0.0
+            Baixe o **`Meu-Mercado.apk`** abaixo direto no seu Android para instalar.
+            Depois de abrir o app, clique em **"Save Local"** no topo para conectar seu Supabase e sincronizar em tempo real com o `.exe` do PC.
+          files: Meu-Mercado.apk
