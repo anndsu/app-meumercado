@@ -1,0 +1,126 @@
+const GEMINI_KEY_STORAGE = 'meu_mercado_gemini_key_v1';
+
+export function getGeminiApiKey() {
+  const local = localStorage.getItem(GEMINI_KEY_STORAGE);
+  if (local && local.trim()) return local.trim();
+  const envKey = import.meta.env.VITE_GEMINI_API_KEY || '';
+  return envKey.trim();
+}
+
+export function saveGeminiApiKey(key) {
+  const clean = String(key || '').trim();
+  if (clean) {
+    localStorage.setItem(GEMINI_KEY_STORAGE, clean);
+  } else {
+    localStorage.removeItem(GEMINI_KEY_STORAGE);
+  }
+  return clean;
+}
+
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const [meta, base64] = result.split(',');
+      const mimeMatch = meta.match(/data:(.*?);base64/);
+      resolve({
+        mimeType: mimeMatch ? mimeMatch[1] : file.type || 'image/png',
+        base64,
+        dataUrl: result
+      });
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function analyzeReceiptImage({ base64, mimeType, apiKey }) {
+  const key = (apiKey || getGeminiApiKey()).trim();
+  if (!key) {
+    throw new Error('Cole sua Gemini API Key gratuita para analisar prints.');
+  }
+
+  const prompt = `Você é um assistente de compras de supermercado no Brasil.
+Analise a imagem (pode ser print de pedido do iFood, carrinho de mercado, nota fiscal ou lista de compras) e extraia TODOS os itens alimentícios/mercado encontrados.
+
+Para cada item, retorne um objeto JSON com:
+- "nome": nome limpo do produto (ex: "Peito de Frango", "Nuggets de Frango", "Arroz Branco")
+- "categoria": OBRIGATORIAMENTE uma destas 3 strings exatas: "Proteína", "Carboidrato" ou "Mercearia"
+  * Proteína: carnes, frango, peixe, ovos, nuggets, linguiça, queijo, presunto, whey, etc.
+  * Carboidrato: arroz, feijão, macarrão, pão, batata, tapioca, aveia, biscoito, farinha, etc.
+  * Mercearia: café, azeite, óleo, temperos, molhos, bebidas, leite, frutas/verduras, limpeza, etc.
+- "quantidade": número inteiro de unidades compradas (padrão 1 se não aparecer)
+- "pesoUnitarioG": peso em GRAMAS de CADA unidade (ex: se diz "250g", coloque 250; se diz "1kg", coloque 1000; se diz "1L", coloque 1000; se não mencionar peso, estime um peso típico de embalagem de mercado em gramas, ex: 500 ou 1000)
+- "valorTotal": preço TOTAL pago por esse item em reais (número decimal, ex: 24.90). Se houver preço unitário e quantidade > 1 e o print mostrar o subtotal, use o subtotal; se mostrar só o unitário, multiplique pela quantidade.
+
+Retorne APENAS um JSON válido no formato:
+{
+  "itens": [
+    {
+      "nome": "string",
+      "categoria": "Proteína",
+      "quantidade": 1,
+      "pesoUnitarioG": 500,
+      "valorTotal": 19.9
+    }
+  ]
+}`;
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inline_data: {
+                mime_type: mimeType,
+                data: base64
+              }
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json'
+      }
+    })
+  });
+
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    if (res.status === 400 || res.status === 403) {
+      throw new Error('Gemini API Key inválida ou sem permissão. Verifique sua chave no Google AI Studio.');
+    }
+    throw new Error(`Erro na IA (${res.status}): ${errBody.slice(0, 120)}`);
+  }
+
+  const data = await res.json();
+  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  if (!text) {
+    throw new Error('A IA não retornou itens. Tente um print mais nítido.');
+  }
+
+  const cleanJson = text.replace(/```json|```/gi, '').trim();
+  const parsed = JSON.parse(cleanJson);
+  const rawList = Array.isArray(parsed) ? parsed : parsed.itens;
+
+  if (!Array.isArray(rawList) || rawList.length === 0) {
+    throw new Error('Nenhum item de mercado encontrado nesse print.');
+  }
+
+  const validCats = ['Proteína', 'Carboidrato', 'Mercearia'];
+  return rawList.map((item) => ({
+    nome: String(item.nome || 'Item').trim(),
+    categoria: validCats.includes(item.categoria) ? item.categoria : 'Mercearia',
+    quantidade: Math.max(1, parseInt(item.quantidade, 10) || 1),
+    pesoUnitarioG: Math.max(1, Math.round(parseFloat(item.pesoUnitarioG) || 500)),
+    valorTotal: Math.max(0, Number(parseFloat(item.valorTotal || 0).toFixed(2)))
+  }));
+}

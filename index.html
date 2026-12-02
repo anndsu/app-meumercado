@@ -147,6 +147,13 @@
             <span>Instalar</span>
           </button>
 
+          <!-- Botão Ler Print com IA -->
+          <button id="btn-open-ai-scan" title="Importar itens de um print (iFood, mercado, cupom)" class="btn-spring bg-pessego hover:bg-coral hover:text-creme text-vinho font-extrabold text-xs sm:text-sm px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl flex items-center gap-1.5 shrink-0">
+            <span>📸</span>
+            <span class="hidden sm:inline">Ler Print (IA)</span>
+            <span class="sm:hidden">IA</span>
+          </button>
+
           <!-- Botão Principal CTA "+ Lançar Compra" -->
           <button id="btn-open-add" class="btn-spring bg-tomate hover:bg-tomate/95 text-creme font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-btn flex items-center gap-1.5 sm:gap-2 shrink-0">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
@@ -611,6 +618,61 @@
         </button>
         <button id="btn-close-update" type="button" class="btn-spring px-4 py-3 rounded-2xl bg-pessego/80 hover:bg-pessego text-vinho font-extrabold text-xs">
           Depois
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORTAR PRINT COM IA -->
+  <div id="modal-ai-scan" class="hidden fixed inset-0 z-50 bg-vinho/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 modal-backdrop">
+    <div class="bg-creme border-2 border-pessego w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl p-5 sm:p-6 shadow-warm-lg modal-panel overflow-hidden">
+      <div class="flex items-center justify-between mb-4 shrink-0">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Gemini Vision IA</span>
+          <h3 class="text-lg sm:text-xl font-extrabold text-vinho">Ler Print de Pedido / Mercado</h3>
+        </div>
+        <button id="btn-close-ai-scan" class="btn-spring w-9 h-9 rounded-xl bg-pessego/70 hover:bg-pessego text-vinho flex items-center justify-center font-extrabold">✕</button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto space-y-4 pr-1">
+        <!-- Upload / Ctrl+V -->
+        <label for="ai-file-input" class="block cursor-pointer border-2 border-dashed border-coral/70 hover:border-tomate bg-white/70 rounded-2xl p-4 text-center transition-colors">
+          <input type="file" id="ai-file-input" accept="image/*" class="hidden" />
+          <div id="ai-drop-placeholder" class="space-y-1">
+            <div class="text-3xl">📸</div>
+            <p class="text-xs sm:text-sm font-extrabold text-vinho">Toque para escolher um print (iFood, mercado, nota)</p>
+            <p class="text-[11px] text-vinho/70">No PC, você também pode colar um print direto com <strong>Ctrl + V</strong></p>
+          </div>
+          <img id="ai-preview-img" src="" alt="Preview do print" class="hidden max-h-48 mx-auto rounded-xl border border-pessego object-contain" />
+        </label>
+
+        <!-- Chave Gemini API -->
+        <div id="ai-key-box" class="bg-pessego/45 border border-pessego rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <label for="ai-input-key" class="text-xs font-extrabold text-vinho">Gemini API Key (gratuita)</label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] font-extrabold text-tomate underline">Pegar chave grátis →</a>
+          </div>
+          <input type="password" id="ai-input-key" placeholder="AIzaSy..." class="w-full px-3.5 py-2 rounded-xl bg-white border border-pessego text-xs font-bold text-vinho focus:outline-none focus:border-tomate" />
+        </div>
+
+        <button id="btn-run-ai-scan" type="button" class="btn-spring w-full py-3 rounded-2xl bg-vinho hover:bg-tomate text-creme font-extrabold text-xs sm:text-sm shadow-sm flex items-center justify-center gap-2">
+          <span id="ai-btn-text">✨ Analisar Print com IA</span>
+        </button>
+
+        <!-- Resultado Editável -->
+        <div id="ai-results-wrap" class="hidden space-y-3 pt-2 border-t border-pessego">
+          <div class="flex items-center justify-between">
+            <h4 class="text-sm font-extrabold text-vinho">Itens identificados (revise se precisar)</h4>
+            <span id="ai-results-count" class="text-xs font-extrabold bg-pessego text-vinho px-2.5 py-0.5 rounded-full">0 itens</span>
+          </div>
+          <div id="ai-results-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Rodapé de confirmação -->
+      <div id="ai-footer-actions" class="hidden pt-4 mt-3 border-t border-pessego shrink-0">
+        <button id="btn-import-ai-items" type="button" class="btn-spring w-full py-3.5 rounded-2xl bg-tomate text-creme font-extrabold text-sm shadow-btn">
+          Adicionar Itens na Despensa
         </button>
       </div>
     </div>

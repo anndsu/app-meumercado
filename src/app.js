@@ -10,6 +10,12 @@ import {
   subscribeCloudChanges
 } from './storage.js';
 import { APP_VERSION, checkForUpdates, isAndroidDevice } from './updater.js';
+import {
+  getGeminiApiKey,
+  saveGeminiApiKey,
+  fileToBase64,
+  analyzeReceiptImage
+} from './ai-scanner.js';
 
 const initial = loadSavedData();
 
@@ -661,6 +667,184 @@ function handleAddItem(e) {
 }
 
 // =========================================================
+// LEITOR DE PRINT COM IA (GEMINI VISION)
+// =========================================================
+let aiSelectedImage = null;
+let aiDetectedItems = [];
+
+function openAiScanModal() {
+  const key = getGeminiApiKey();
+  document.getElementById('ai-input-key').value = key;
+  document.getElementById('ai-key-box').classList.toggle('hidden', Boolean(key));
+  document.getElementById('modal-ai-scan').classList.remove('hidden');
+}
+
+function closeAiScanModal() {
+  document.getElementById('modal-ai-scan').classList.add('hidden');
+}
+
+async function handleAiImageFile(file) {
+  if (!file || !file.type.startsWith('image/')) {
+    showToast('⚠️ Selecione uma imagem válida (PNG/JPG).');
+    return;
+  }
+  aiSelectedImage = await fileToBase64(file);
+  const preview = document.getElementById('ai-preview-img');
+  preview.src = aiSelectedImage.dataUrl;
+  preview.classList.remove('hidden');
+  document.getElementById('ai-drop-placeholder').classList.add('hidden');
+  showToast('📸 Print carregado! Clique em "Analisar Print com IA".');
+}
+
+function renderAiDetectedItems() {
+  const wrap = document.getElementById('ai-results-wrap');
+  const list = document.getElementById('ai-results-list');
+  const count = document.getElementById('ai-results-count');
+  const footer = document.getElementById('ai-footer-actions');
+
+  if (!aiDetectedItems.length) {
+    wrap.classList.add('hidden');
+    footer.classList.add('hidden');
+    return;
+  }
+
+  wrap.classList.remove('hidden');
+  footer.classList.remove('hidden');
+  count.textContent = `${aiDetectedItems.length} ${aiDetectedItems.length === 1 ? 'item' : 'itens'}`;
+
+  list.innerHTML = aiDetectedItems
+    .map(
+      (item, idx) => `
+      <div class="bg-white/90 border border-pessego rounded-2xl p-3 space-y-2">
+        <div class="flex items-center gap-2">
+          <input type="checkbox" checked data-ai-idx="${idx}" class="ai-item-check w-4 h-4 accent-[#D6533C] shrink-0" />
+          <input type="text" value="${item.nome.replace(/"/g, '&quot;')}" data-ai-idx="${idx}" data-ai-field="nome" class="ai-item-input flex-1 px-2.5 py-1.5 rounded-xl bg-creme border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate" />
+          <select data-ai-idx="${idx}" data-ai-field="categoria" class="ai-item-input px-2 py-1.5 rounded-xl bg-creme border border-pessego text-[11px] font-bold text-vinho focus:outline-none">
+            <option value="Proteína" ${item.categoria === 'Proteína' ? 'selected' : ''}>🥩 Proteína</option>
+            <option value="Carboidrato" ${item.categoria === 'Carboidrato' ? 'selected' : ''}>🍚 Carb</option>
+            <option value="Mercearia" ${item.categoria === 'Mercearia' ? 'selected' : ''}>☕ Mercearia</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-3 gap-2 pl-6">
+          <div>
+            <label class="block text-[10px] font-bold text-vinho/70">Qtd</label>
+            <input type="number" min="1" step="1" value="${item.quantidade}" data-ai-idx="${idx}" data-ai-field="quantidade" class="ai-item-input w-full px-2 py-1 rounded-lg bg-creme border border-pessego text-xs font-extrabold text-vinho" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-vinho/70">Peso un. (g)</label>
+            <input type="number" min="1" step="any" value="${item.pesoUnitarioG}" data-ai-idx="${idx}" data-ai-field="pesoUnitarioG" class="ai-item-input w-full px-2 py-1 rounded-lg bg-creme border border-pessego text-xs font-extrabold text-vinho" />
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-vinho/70">Total (R$)</label>
+            <input type="number" min="0" step="any" value="${item.valorTotal}" data-ai-idx="${idx}" data-ai-field="valorTotal" class="ai-item-input w-full px-2 py-1 rounded-lg bg-creme border border-pessego text-xs font-extrabold text-vinho" />
+          </div>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+
+  list.querySelectorAll('.ai-item-input').forEach((el) => {
+    el.addEventListener('input', (e) => {
+      const i = Number(e.target.dataset.aiIdx);
+      const field = e.target.dataset.aiField;
+      if (field === 'nome' || field === 'categoria') {
+        aiDetectedItems[i][field] = e.target.value;
+      } else {
+        aiDetectedItems[i][field] = parseFloat(e.target.value) || 0;
+      }
+    });
+  });
+
+  updateAiImportButtonLabel();
+  list.querySelectorAll('.ai-item-check').forEach((chk) => {
+    chk.addEventListener('change', updateAiImportButtonLabel);
+  });
+}
+
+function updateAiImportButtonLabel() {
+  const checked = document.querySelectorAll('.ai-item-check:checked').length;
+  const btn = document.getElementById('btn-import-ai-items');
+  btn.textContent =
+    checked > 0
+      ? `Adicionar ${checked} ${checked === 1 ? 'item' : 'itens'} na Despensa`
+      : 'Selecione pelo menos 1 item';
+  btn.disabled = checked === 0;
+}
+
+async function runAiScan() {
+  if (!aiSelectedImage) {
+    showToast('📸 Escolha ou cole (Ctrl+V) um print primeiro!');
+    return;
+  }
+
+  const keyInput = document.getElementById('ai-input-key').value.trim();
+  if (keyInput) saveGeminiApiKey(keyInput);
+
+  const btn = document.getElementById('btn-run-ai-scan');
+  const btnText = document.getElementById('ai-btn-text');
+  btn.disabled = true;
+  btnText.textContent = '⏳ Analisando print com IA...';
+
+  try {
+    aiDetectedItems = await analyzeReceiptImage({
+      base64: aiSelectedImage.base64,
+      mimeType: aiSelectedImage.mimeType,
+      apiKey: keyInput || getGeminiApiKey()
+    });
+    document.getElementById('ai-key-box').classList.add('hidden');
+    renderAiDetectedItems();
+    showToast(`✨ ${aiDetectedItems.length} itens identificados! Revise e clique em Adicionar.`);
+  } catch (err) {
+    document.getElementById('ai-key-box').classList.remove('hidden');
+    showToast(`⚠️ ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btnText.textContent = '✨ Analisar Print com IA';
+  }
+}
+
+function importAiItemsToDespensa() {
+  const checks = document.querySelectorAll('.ai-item-check:checked');
+  let added = 0;
+
+  checks.forEach((chk) => {
+    const item = aiDetectedItems[Number(chk.dataset.aiIdx)];
+    if (!item || !item.nome) return;
+    const qtd = Math.max(1, parseInt(item.quantidade, 10) || 1);
+    const pesoUnit = Math.max(1, parseFloat(item.pesoUnitarioG) || 500);
+    const pesoTotal = Math.round(pesoUnit * qtd);
+    const nome = qtd > 1 ? `${item.nome} (${qtd}× ${pesoUnit}g)` : item.nome;
+
+    appState.estoque.unshift({
+      id: Date.now() + added,
+      nome,
+      categoria: item.categoria || 'Mercearia',
+      pesoBrutoInicial: pesoTotal,
+      pesoBrutoAtual: pesoTotal,
+      valorPago: Math.max(0, parseFloat(item.valorTotal) || 0)
+    });
+    added++;
+  });
+
+  if (added === 0) return;
+
+  persistState();
+  aiDetectedItems = [];
+  aiSelectedImage = null;
+  document.getElementById('ai-preview-img').classList.add('hidden');
+  document.getElementById('ai-drop-placeholder').classList.remove('hidden');
+  document.getElementById('ai-results-wrap').classList.add('hidden');
+  document.getElementById('ai-footer-actions').classList.add('hidden');
+  document.getElementById('ai-file-input').value = '';
+
+  closeAiScanModal();
+  renderAll();
+  switchTab('despensa');
+  showToast(`✅ ${added} ${added === 1 ? 'item importado' : 'itens importados'} e sincronizados!`);
+}
+
+// =========================================================
 // CALCULADORA DE GÔNDOLA
 // =========================================================
 function calcGondola() {
@@ -759,6 +943,29 @@ function init() {
   // Botões principais
   document.getElementById('btn-open-add').addEventListener('click', openAddModal);
   document.getElementById('btn-close-add').addEventListener('click', closeAddModal);
+  document.getElementById('btn-open-ai-scan').addEventListener('click', openAiScanModal);
+  document.getElementById('btn-close-ai-scan').addEventListener('click', closeAiScanModal);
+  document.getElementById('modal-ai-scan').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-ai-scan') closeAiScanModal();
+  });
+  document.getElementById('ai-file-input').addEventListener('change', (e) => {
+    if (e.target.files && e.target.files[0]) handleAiImageFile(e.target.files[0]);
+  });
+  document.getElementById('btn-run-ai-scan').addEventListener('click', runAiScan);
+  document.getElementById('btn-import-ai-items').addEventListener('click', importAiItemsToDespensa);
+
+  // Suporte a Ctrl+V para colar print direto no modal de IA
+  window.addEventListener('paste', (e) => {
+    if (document.getElementById('modal-ai-scan').classList.contains('hidden')) return;
+    const items = e.clipboardData?.items || [];
+    for (const item of items) {
+      if (item.type.startsWith('image/')) {
+        const file = item.getAsFile();
+        if (file) handleAiImageFile(file);
+        break;
+      }
+    }
+  });
   document.getElementById('btn-go-despensa').addEventListener('click', () => switchTab('despensa'));
   document.getElementById('btn-simular-dia').addEventListener('click', simularUmDia);
 
