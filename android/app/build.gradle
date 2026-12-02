@@ -7,14 +7,21 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+import groovy.json.JsonSlurper
+
+def pkgJson = new JsonSlurper().parseText(file('../../package.json').text)
+def appVersionName = pkgJson.version ?: "1.0.0"
+def versionParts = appVersionName.tokenize('.').collect { it.toInteger() }
+def appVersionCode = (versionParts[0] ?: 1) * 10000 + (versionParts[1] ?: 0) * 100 + (versionParts[2] ?: 0)
+
 android {
     namespace = "com.meumercado.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.meumercado.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +29,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        fixed {
+            storeFile file('meu-mercado.p12')
+            storeType 'PKCS12'
+            storePassword 'meumercado123'
+            keyAlias 'meumercado'
+            keyPassword 'meumercado123'
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig signingConfigs.fixed
+        }
         release {
+            signingConfig signingConfigs.fixed
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
