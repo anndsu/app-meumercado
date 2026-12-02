@@ -1,4 +1,4 @@
-name: Build Android APK
+name: Build & Release (APK + EXE)
 
 on:
   workflow_dispatch:
@@ -49,13 +49,66 @@ jobs:
           name: meu-mercado-apk
           path: Meu-Mercado.apk
 
+  build-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies & build EXE
+        run: |
+          npm install
+          npm run build:exe
+
+      - name: Rename portable EXE
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path release -Filter "*.exe" | Select-Object -First 1
+          Copy-Item $exe.FullName -Destination "Meu-Mercado.exe"
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: meu-mercado-exe
+          path: Meu-Mercado.exe
+
+  release:
+    needs: [build-apk, build-exe]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read version from package.json
+        id: pkg
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: meu-mercado-apk
+          path: release-files
+
+      - name: Download EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: meu-mercado-exe
+          path: release-files
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Meu Mercado v1.0.0
+          tag_name: v${{ steps.pkg.outputs.version }}
+          name: Meu Mercado v${{ steps.pkg.outputs.version }}
           body: |
-            ### Meu Mercado v1.0.0
-            Baixe o **`Meu-Mercado.apk`** abaixo direto no seu Android para instalar.
-            Depois de abrir o app, clique em **"Save Local"** no topo para conectar seu Supabase e sincronizar em tempo real com o `.exe` do PC.
-          files: Meu-Mercado.apk
+            ### Meu Mercado v${{ steps.pkg.outputs.version }}
+            - **Android**: baixe e instale `Meu-Mercado.apk`
+            - **Windows**: baixe e abra `Meu-Mercado.exe`
+          files: |
+            release-files/Meu-Mercado.apk
+            release-files/Meu-Mercado.exe

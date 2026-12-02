@@ -9,6 +9,7 @@ import {
   pullFromCloud,
   subscribeCloudChanges
 } from './storage.js';
+import { APP_VERSION, checkForUpdates } from './updater.js';
 
 const initial = loadSavedData();
 
@@ -117,6 +118,30 @@ function openSyncModal() {
 
 function closeSyncModal() {
   document.getElementById('modal-sync').classList.add('hidden');
+}
+
+function openUpdateModal(info) {
+  document.getElementById('update-modal-title').textContent = `Nova versão v${info.latestVersion}`;
+  document.getElementById('update-modal-desc').textContent = `Você está na v${info.currentVersion}. Baixe a versão mais recente para ${info.platformLabel}.`;
+  document.getElementById('btn-download-update').href = info.downloadUrl;
+  document.getElementById('modal-update').classList.remove('hidden');
+}
+
+function closeUpdateModal() {
+  document.getElementById('modal-update').classList.add('hidden');
+}
+
+async function handleCheckUpdates(manual = false) {
+  if (manual) showToast('🔎 Verificando atualizações...');
+  const info = await checkForUpdates();
+
+  if (info.status === 'available') {
+    openUpdateModal(info);
+  } else if (manual && info.status === 'latest') {
+    showToast(`✅ Você já está na versão mais recente (v${APP_VERSION})!`);
+  } else if (manual) {
+    showToast('📡 Não foi possível verificar atualizações agora.');
+  }
 }
 
 // =========================================================
@@ -694,6 +719,20 @@ function init() {
     showToast('💾 Desconectado da nuvem (modo local).');
   });
 
+  // Atualizações do app
+  const verText = `v${APP_VERSION} • Buscar atualizações`;
+  document.getElementById('app-version-label').textContent = verText;
+  document.getElementById('app-version-label-modal').textContent = verText;
+  document.getElementById('btn-check-update-desk').addEventListener('click', () => handleCheckUpdates(true));
+  document.getElementById('btn-check-update-modal').addEventListener('click', () => {
+    closeSyncModal();
+    handleCheckUpdates(true);
+  });
+  document.getElementById('btn-close-update').addEventListener('click', closeUpdateModal);
+  document.getElementById('modal-update').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-update') closeUpdateModal();
+  });
+
   window.addEventListener('online', () => {
     if (isCloudConfigured()) connectAndSyncCloud(false);
   });
@@ -752,6 +791,7 @@ function init() {
   renderAll();
   calcGondola();
   connectAndSyncCloud(false);
+  handleCheckUpdates(false);
 }
 
 init();

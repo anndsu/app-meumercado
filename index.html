@@ -116,6 +116,10 @@
               ⚙️
             </button>
           </div>
+          <button id="btn-check-update-desk" class="btn-spring mt-2.5 w-full py-1.5 px-2.5 rounded-xl bg-creme/10 hover:bg-creme/20 text-pessego text-[11px] font-bold flex items-center justify-center gap-1.5">
+            <span>🔄</span>
+            <span id="app-version-label">v1.0.1 • Buscar atualizações</span>
+          </button>
         </div>
       </div>
     </aside>
@@ -560,7 +564,34 @@
             Desconectar
           </button>
         </div>
+
+        <button type="button" id="btn-check-update-modal" class="btn-spring w-full py-2.5 rounded-2xl bg-white/80 hover:bg-white border border-pessego text-vinho font-extrabold text-xs flex items-center justify-center gap-1.5">
+          <span>🔄</span>
+          <span id="app-version-label-modal">v1.0.1 • Buscar atualizações</span>
+        </button>
       </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA ATUALIZAÇÃO DISPONÍVEL -->
+  <div id="modal-update" class="hidden fixed inset-0 z-50 bg-vinho/60 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-creme border-2 border-coral w-full max-w-sm rounded-3xl p-6 shadow-warm-lg modal-panel text-center">
+      <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-coral to-tomate text-creme flex items-center justify-center text-2xl shadow-btn">
+        🚀
+      </div>
+      <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Atualização Disponível</span>
+      <h3 id="update-modal-title" class="text-xl font-extrabold text-vinho mt-1">Nova versão v1.0.2</h3>
+      <p id="update-modal-desc" class="text-xs text-vinho/80 mt-2 leading-relaxed">
+        Uma nova versão do Meu Mercado está pronta para download.
+      </p>
+      <div class="flex gap-2 mt-5">
+        <a id="btn-download-update" href="#" target="_blank" rel="noopener noreferrer" class="btn-spring flex-1 py-3 rounded-2xl bg-tomate text-creme font-extrabold text-xs sm:text-sm shadow-btn flex items-center justify-center gap-1.5">
+          <span>Baixar Agora</span>
+        </a>
+        <button id="btn-close-update" class="btn-spring px-4 py-3 rounded-2xl bg-pessego/80 hover:bg-pessego text-vinho font-extrabold text-xs">
+          Depois
+        </button>
+      </div>
     </div>
   </div>
 
