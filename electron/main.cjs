@@ -8,6 +8,7 @@ function createWindow() {
     minWidth: 390,
     minHeight: 640,
     title: 'Meu Mercado — Nutrição & Despensa',
+    icon: path.join(__dirname, '..', 'dist', 'icons', 'icon-512.png'),
     backgroundColor: '#F8EDE2',
     autoHideMenuBar: true,
     webPreferences: {
