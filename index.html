@@ -203,20 +203,31 @@
               </p>
             </div>
 
-            <div class="card-hover bg-white/75 border border-pessego rounded-3xl p-5 shadow-warm">
-              <div class="flex items-center justify-between mb-3">
-                <span class="text-xs font-bold uppercase tracking-wider text-vinho/80">Gasto no Mês</span>
-                <div class="w-9 h-9 rounded-xl bg-pessego text-vinho flex items-center justify-center">
-                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
-                </div>
+            <div class="card-hover bg-white/80 border border-pessego rounded-3xl p-5 shadow-warm">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-vinho/80">Saldo Disponível</span>
+                <button id="btn-edit-budget" type="button" class="btn-spring text-[11px] font-extrabold bg-pessego/80 hover:bg-coral hover:text-creme text-vinho px-2.5 py-1 rounded-xl">
+                  ✏️ Orçamento
+                </button>
               </div>
+
+              <!-- Input inline para editar orçamento -->
+              <form id="form-edit-budget" class="hidden flex items-center gap-2 mb-2">
+                <input type="number" id="input-budget-val" min="0" step="any" placeholder="Ex: 600" class="w-full px-3 py-1.5 rounded-xl bg-creme border border-coral text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate" />
+                <button type="submit" class="btn-spring px-3 py-1.5 rounded-xl bg-tomate text-creme text-xs font-extrabold shrink-0">OK</button>
+              </form>
+
               <div class="flex items-baseline gap-1.5">
-                <span id="kpi-total-gasto" class="text-3xl font-extrabold text-vinho tracking-tight">R$ 0,00</span>
+                <span id="kpi-saldo-restante" class="text-3xl font-extrabold text-vinho tracking-tight">R$ 0,00</span>
               </div>
-              <div class="w-full bg-pessego/60 h-2 rounded-full mt-3 overflow-hidden">
+              <p id="kpi-total-gasto" class="text-[11px] text-vinho/75 font-bold mt-0.5">Gasto: R$ 0,00 de R$ 600,00</p>
+
+              <div class="w-full bg-pessego/60 h-2 rounded-full mt-2.5 overflow-hidden">
                 <div id="kpi-teto-bar" class="bg-coral h-full rounded-full transition-all duration-500" style="width: 26%"></div>
               </div>
-              <p id="kpi-teto-text" class="text-[11px] text-vinho/75 font-semibold mt-1">26% do teto mensal de R$ 600,00</p>
+              <p id="kpi-budget-rec" class="text-[11px] text-vinho/85 font-semibold mt-2 leading-snug">
+                Calculando recomendação...
+              </p>
             </div>
           </div>
 

@@ -17,7 +17,12 @@ import {
   analyzeReceiptImage
 } from './ai-scanner.js';
 
+const CATEGORIAS = ['Proteína', 'Carboidrato', 'Mercearia'];
+
 const initial = loadSavedData();
+if (typeof initial.regras._orcamentoMensal !== 'number') {
+  initial.regras._orcamentoMensal = 600;
+}
 
 const appState = {
   activeTab: 'dashboard',
@@ -340,16 +345,50 @@ function calculateMetrics() {
 // =========================================================
 function renderAll() {
   const data = calculateMetrics();
-  const tetoMensal = 600;
-  const pctTeto = Math.min(100, Math.round((data.totalGastoMes / tetoMensal) * 100));
+  const orcamento = Math.max(0, Number(appState.regras._orcamentoMensal ?? 600));
+  const saldoRestante = orcamento - data.totalGastoMes;
+  const pctUsado = orcamento > 0 ? Math.round((data.totalGastoMes / orcamento) * 100) : 0;
+  const pctBar = Math.min(100, Math.max(0, pctUsado));
+  const diasExtras =
+    data.custoDiarioTotal > 0 && saldoRestante > 0
+      ? Math.floor(saldoRestante / data.custoDiarioTotal)
+      : 0;
 
   document.getElementById('badge-estoque-desk').textContent = data.itensCalculados.length;
   document.getElementById('kpi-custo-dia').textContent = formatBRL(data.custoDiarioTotal);
   document.getElementById('kpi-projecao-mes').innerHTML = `Projeção mensal: <strong class="text-creme">${formatBRL(data.custoDiarioTotal * 30)}</strong> (base consumo)`;
   document.getElementById('kpi-autonomia').textContent = `${data.autonomiaMedia} dias`;
-  document.getElementById('kpi-total-gasto').textContent = formatBRL(data.totalGastoMes);
-  document.getElementById('kpi-teto-bar').style.width = `${pctTeto}%`;
-  document.getElementById('kpi-teto-text').textContent = `${pctTeto}% do teto mensal de ${formatBRL(tetoMensal)}`;
+
+  const saldoEl = document.getElementById('kpi-saldo-restante');
+  saldoEl.textContent = formatBRL(saldoRestante);
+  saldoEl.className =
+    saldoRestante < 0
+      ? 'text-3xl font-extrabold text-tomate tracking-tight'
+      : 'text-3xl font-extrabold text-vinho tracking-tight';
+
+  document.getElementById('kpi-total-gasto').textContent = `Gasto: ${formatBRL(data.totalGastoMes)} de ${formatBRL(orcamento)} (${pctUsado}%)`;
+
+  const barEl = document.getElementById('kpi-teto-bar');
+  barEl.style.width = `${pctBar}%`;
+  barEl.className =
+    pctUsado >= 100
+      ? 'bg-tomate h-full rounded-full transition-all duration-500'
+      : pctUsado >= 75
+        ? 'bg-amber-500 h-full rounded-full transition-all duration-500'
+        : 'bg-coral h-full rounded-full transition-all duration-500';
+
+  const recEl = document.getElementById('kpi-budget-rec');
+  if (orcamento <= 0) {
+    recEl.textContent = '💡 Defina seu orçamento clicando em "✏️ Orçamento" para ver recomendações.';
+  } else if (saldoRestante < 0) {
+    recEl.textContent = `⚠️ Orçamento excedido em ${formatBRL(Math.abs(saldoRestante))}. Use o Modo Gôndola para buscar cortes mais econômicos.`;
+  } else if (pctUsado >= 80) {
+    recEl.textContent = `⚡ Atenção: restam ${formatBRL(saldoRestante)} (~${diasExtras} dias extras). Foque apenas em repor itens críticos.`;
+  } else if (data.itemCritico && data.itemCritico.diasRestantes <= 4) {
+    recEl.textContent = `💡 Saldo cobre ~${diasExtras} dias extras. Boa hora para repor ${data.itemCritico.nome}.`;
+  } else {
+    recEl.textContent = `✅ Ótimo ritmo! Seu saldo cobre mais ~${diasExtras} dias no padrão atual da casa.`;
+  }
 
   if (data.itemCritico) {
     document.getElementById('alerta-titulo').textContent = `${data.itemCritico.nome} acaba em ${data.itemCritico.diasRestantes.toFixed(1).replace('.', ',')} dias!`;
@@ -469,7 +508,7 @@ function renderRegras() {
   const container = document.getElementById('rules-container');
   let totalDia = 0;
 
-  container.innerHTML = Object.keys(appState.regras)
+  container.innerHTML = CATEGORIAS
     .map((cat) => {
       const r = appState.regras[cat];
       totalDia += r.consumoDiario;
@@ -938,6 +977,29 @@ function init() {
   // Navegação
   document.querySelectorAll('.nav-btn-desktop, .nav-btn-mobile').forEach((btn) => {
     btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Editar orçamento inline
+  document.getElementById('btn-edit-budget').addEventListener('click', () => {
+    const form = document.getElementById('form-edit-budget');
+    const input = document.getElementById('input-budget-val');
+    form.classList.toggle('hidden');
+    if (!form.classList.contains('hidden')) {
+      input.value = Number(appState.regras._orcamentoMensal ?? 600);
+      input.focus();
+      input.select();
+    }
+  });
+
+  document.getElementById('form-edit-budget').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const val = parseFloat(document.getElementById('input-budget-val').value);
+    if (isNaN(val) || val < 0) return;
+    appState.regras._orcamentoMensal = Number(val.toFixed(2));
+    document.getElementById('form-edit-budget').classList.add('hidden');
+    persistState();
+    renderAll();
+    showToast(`💰 Orçamento atualizado para ${formatBRL(appState.regras._orcamentoMensal)}!`);
   });
 
   // Botões principais
