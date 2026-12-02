@@ -300,14 +300,35 @@
 
         <!-- TELA 2: MINHA DESPENSA -->
         <section id="view-despensa" class="hidden tab-fade space-y-5 max-w-6xl mx-auto">
+          <!-- Card de Previsão da Próxima Compra / Próximo Mês -->
+          <div id="shopping-summary-card" class="hidden bg-vinho text-creme rounded-3xl p-5 shadow-warm space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider bg-tomate text-creme px-2.5 py-0.5 rounded-md">Próxima Compra / Próximo Mês</span>
+                <h3 id="shopping-summary-title" class="text-lg font-extrabold mt-1">0 itens para repor</h3>
+                <p id="shopping-summary-budget" class="text-xs text-pessego/95 mt-0.5">Calculando impacto no orçamento...</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <div class="bg-creme/10 border border-pessego/20 rounded-2xl px-4 py-2 text-right">
+                  <span class="block text-[10px] uppercase text-pessego font-bold">Total Estimado</span>
+                  <strong id="shopping-summary-total" class="text-lg font-extrabold text-creme">R$ 0,00</strong>
+                </div>
+                <button id="btn-copy-shopping" type="button" class="btn-spring px-3.5 py-3 rounded-2xl bg-coral hover:bg-tomate text-creme text-xs font-extrabold">
+                  📋 Copiar
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div class="flex items-center justify-between flex-wrap gap-3">
             <div class="flex items-center gap-2 overflow-x-auto pb-1">
               <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-extrabold bg-vinho text-creme" data-filter="todos">Todos os Itens</button>
+              <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-extrabold bg-tomate/15 text-tomate hover:bg-tomate hover:text-creme" data-filter="comprar">🛒 Precisa Comprar (<span id="badge-comprar-count">0</span>)</button>
               <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Proteína">🥩 Proteínas</button>
               <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Carboidrato">🍚 Grãos & Carbs</button>
               <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Mercearia">☕ Mercearia</button>
             </div>
-            <span class="text-xs font-bold text-vinho/70">Rendimento já descontando perda/ganho de cocção</span>
+            <span class="text-xs font-bold text-vinho/70">Use "🔴 Acabou" para mover à lista de compras ou "✏️" para editar</span>
           </div>
 
           <div id="despensa-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -452,6 +473,42 @@
             <div>
               <h4 id="veredito-titulo" class="text-sm sm:text-base font-extrabold">Filé de Peito Limpo compensa 7% a mais!</h4>
               <p id="veredito-desc" class="text-xs text-pessego mt-0.5">Mesmo custando R$ 4,00 a mais na etiqueta, ele não tem osso e entrega 200g a mais de proteína pronta.</p>
+            </div>
+          </div>
+
+          <!-- TABELA DE PREÇOS NA REGIÃO (BASEADO NA DESPENSA) -->
+          <div class="bg-white/85 border border-pessego rounded-3xl p-5 shadow-warm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Radar Regional IA</span>
+                <h3 class="text-base sm:text-lg font-extrabold text-vinho">Preços Atualizados na sua Região</h3>
+                <p class="text-xs text-vinho/75">Compara o que você costuma comprar na despensa com a média atual nos mercados da região.</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <input type="text" id="input-region-city" value="Osasco - SP" class="w-36 sm:w-40 px-3 py-2 rounded-xl bg-creme border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate" />
+                <button id="btn-fetch-region-prices" type="button" class="btn-spring px-4 py-2 rounded-xl bg-tomate text-creme text-xs font-extrabold shadow-btn shrink-0">
+                  🔎 Atualizar
+                </button>
+              </div>
+            </div>
+
+            <div id="region-prices-empty" class="bg-creme/80 border border-pessego/80 rounded-2xl p-4 text-center text-xs font-semibold text-vinho/75">
+              Clique em <strong>🔎 Atualizar</strong> para pesquisar os preços médios atuais em <strong>Osasco - SP</strong> para os itens da sua despensa.
+            </div>
+
+            <div id="region-prices-table-wrap" class="hidden overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-pessego text-vinho/70 uppercase text-[10px]">
+                    <th class="py-2 pr-3 font-extrabold">Produto</th>
+                    <th class="py-2 px-2 font-extrabold">Você pagou</th>
+                    <th class="py-2 px-2 font-extrabold">Média Região</th>
+                    <th class="py-2 pl-2 font-extrabold text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="region-prices-tbody" class="divide-y divide-pessego/50"></tbody>
+              </table>
+              <p id="region-prices-meta" class="text-[10px] text-vinho/65 font-semibold mt-2 text-right"></p>
             </div>
           </div>
         </section>
@@ -686,6 +743,56 @@
           Adicionar Itens na Despensa
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR ITEM DA DESPENSA -->
+  <div id="modal-edit-item" class="hidden fixed inset-0 z-50 bg-vinho/60 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-creme border-2 border-pessego w-full max-w-md rounded-3xl p-6 shadow-warm-lg modal-panel">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Editar Estoque</span>
+          <h3 class="text-xl font-extrabold text-vinho">Alterar Item</h3>
+        </div>
+        <button id="btn-close-edit-item" class="btn-spring w-9 h-9 rounded-xl bg-pessego/70 hover:bg-pessego text-vinho flex items-center justify-center font-extrabold">✕</button>
+      </div>
+
+      <form id="form-edit-item" class="space-y-3.5">
+        <input type="hidden" id="edit-item-id" />
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Nome do Produto</label>
+          <input type="text" id="edit-item-nome" required class="w-full px-4 py-2.5 rounded-2xl bg-white border border-pessego text-sm font-bold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Categoria</label>
+          <select id="edit-item-cat" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate">
+            <option value="Proteína">🥩 Proteína</option>
+            <option value="Carboidrato">🍚 Carboidrato</option>
+            <option value="Mercearia">☕ Mercearia</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-vinho mb-1">Peso do Pacote (g)</label>
+            <input type="number" id="edit-item-inicial" required min="1" step="any" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-vinho mb-1">Peso Restante (g)</label>
+            <input type="number" id="edit-item-atual" required min="0" step="any" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Valor Pago (R$)</label>
+          <input type="number" id="edit-item-preco" required min="0" step="any" class="w-full px-4 py-2.5 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <button type="submit" class="btn-spring w-full py-3.5 rounded-2xl bg-tomate text-creme font-extrabold text-sm shadow-btn">
+          Salvar Alterações
+        </button>
+      </form>
     </div>
   </div>
 

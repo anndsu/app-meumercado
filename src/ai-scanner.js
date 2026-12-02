@@ -158,3 +158,81 @@ Retorne APENAS um JSON válido no formato:
     valorTotal: Math.max(0, Number(parseFloat(item.valorTotal || 0).toFixed(2)))
   }));
 }
+
+export async function fetchRegionalPrices({ items, city = 'Osasco - SP', apiKey }) {
+  const key = (apiKey || getGeminiApiKey()).trim();
+  if (!key) {
+    throw new Error('Configure sua Gemini API Key no botão "📸 Ler Print (IA)" primeiro.');
+  }
+
+  const listaTexto = items
+    .slice(0, 12)
+    .map(
+      (i) =>
+        `- ${i.nome} (${i.pesoBrutoInicial}g, último preço pago: R$ ${Number(i.valorPago || 0).toFixed(2)})`
+    )
+    .join('\n');
+
+  const prompt = `Pesquise os preços médios ATUAIS de supermercado na região de ${city} (ex: Atacadão, Assaí, Carrefour, Sonda, Extra, mercados locais) para os produtos abaixo que o usuário costuma comprar:
+
+${listaTexto}
+
+Para cada produto, estime o preço médio atual para o MESMO peso/embalagem informado acima, e retorne APENAS um JSON válido (sem markdown) no formato:
+{
+  "atualizadoEm": "Dezembro/2026",
+  "itens": [
+    {
+      "nome": "Nome do produto",
+      "pesoG": 1000,
+      "vocePagou": 19.9,
+      "mediaRegiao": 21.5,
+      "ondeMaisBarato": "Atacadão / Assaí"
+    }
+  ]
+}`;
+
+  const modelsToTry = await pickAvailableGeminiModel(key);
+  let res = null;
+  let lastErr = '';
+
+  for (const modelName of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0.2 }
+      })
+    });
+
+    if (res.ok) break;
+    lastErr = await res.text().catch(() => '');
+    if (res.status === 400 || res.status === 403) {
+      throw new Error('Gemini API Key inválida ou sem permissão.');
+    }
+    if (res.status !== 404 && res.status !== 429 && res.status !== 503) {
+      throw new Error(`Erro na consulta (${res.status}): ${lastErr.slice(0, 120)}`);
+    }
+  }
+
+  if (!res || !res.ok) {
+    throw new Error(`Serviço ocupado (${res?.status || 'erro'}). Tente novamente em alguns segundos.`);
+  }
+
+  const data = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const text = parts.map((p) => p.text || '').join('\n');
+  const jsonMatch = text.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    throw new Error('Não foi possível formatar a tabela de preços. Tente novamente.');
+  }
+
+  const parsed = JSON.parse(jsonMatch[0]);
+  return {
+    city,
+    atualizadoEm: parsed.atualizadoEm || new Date().toLocaleDateString('pt-BR'),
+    itens: Array.isArray(parsed.itens) ? parsed.itens : []
+  };
+}

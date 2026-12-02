@@ -14,7 +14,8 @@ import {
   getGeminiApiKey,
   saveGeminiApiKey,
   fileToBase64,
-  analyzeReceiptImage
+  analyzeReceiptImage,
+  fetchRegionalPrices
 } from './ai-scanner.js';
 
 const CATEGORIAS = ['Proteína', 'Carboidrato', 'Mercearia'];
@@ -431,16 +432,52 @@ function renderAll() {
 
 function renderDespensa(itens) {
   const listEl = document.getElementById('despensa-list');
-  const filtrados =
-    appState.filterCat === 'todos'
-      ? itens
-      : itens.filter((i) => i.categoria === appState.filterCat);
+  const precisaComprar = itens.filter((i) => i.pesoBrutoAtual <= 0 || i.precisaComprar);
+
+  // Atualiza contador e card de previsão da próxima compra / próximo mês
+  const badgeComprar = document.getElementById('badge-comprar-count');
+  if (badgeComprar) badgeComprar.textContent = precisaComprar.length;
+
+  const summaryCard = document.getElementById('shopping-summary-card');
+  if (precisaComprar.length > 0) {
+    summaryCard.classList.remove('hidden');
+    const totalEstimado = precisaComprar.reduce((acc, i) => acc + Number(i.valorPago || 0), 0);
+    const pesoTotalKg = (
+      precisaComprar.reduce((acc, i) => acc + Number(i.pesoBrutoInicial || 0), 0) / 1000
+    )
+      .toFixed(2)
+      .replace('.', ',');
+    const orcamento = Math.max(0, Number(appState.regras._orcamentoMensal ?? 600));
+    const gastoAtual = itens.reduce((acc, i) => acc + Number(i.valorPago || 0), 0);
+    const saldoRestante = orcamento - gastoAtual;
+
+    document.getElementById('shopping-summary-title').textContent = `${precisaComprar.length} ${precisaComprar.length === 1 ? 'item acabou' : 'itens acabaram'} (${pesoTotalKg} kg)`;
+    document.getElementById('shopping-summary-total').textContent = formatBRL(totalEstimado);
+
+    const budgetText = document.getElementById('shopping-summary-budget');
+    if (saldoRestante >= totalEstimado) {
+      budgetText.textContent = `✅ Cabe no seu saldo atual! Ainda sobram ${formatBRL(saldoRestante - totalEstimado)} depois de repor.`;
+    } else if (saldoRestante > 0) {
+      budgetText.textContent = `📅 Faltam ${formatBRL(totalEstimado - saldoRestante)} no saldo deste mês — já reserve no orçamento do próximo mês.`;
+    } else {
+      budgetText.textContent = `📅 Reserve ${formatBRL(totalEstimado)} no orçamento do próximo mês para repor estes itens.`;
+    }
+  } else {
+    summaryCard.classList.add('hidden');
+  }
+
+  let filtrados = itens;
+  if (appState.filterCat === 'comprar') {
+    filtrados = precisaComprar;
+  } else if (appState.filterCat !== 'todos') {
+    filtrados = itens.filter((i) => i.categoria === appState.filterCat);
+  }
 
   if (filtrados.length === 0) {
     listEl.innerHTML = `
       <div class="col-span-full bg-white/75 border border-pessego rounded-3xl p-8 text-center">
-        <p class="text-sm font-extrabold text-vinho">Nenhum item nesta categoria.</p>
-        <p class="text-xs text-vinho/70 mt-1">Use o botão "+ Lançar Compra" para adicionar.</p>
+        <p class="text-sm font-extrabold text-vinho">${appState.filterCat === 'comprar' ? 'Nenhum item na lista de compras!' : 'Nenhum item nesta categoria.'}</p>
+        <p class="text-xs text-vinho/70 mt-1">${appState.filterCat === 'comprar' ? 'Quando algo acabar em casa, clique em "🔴 Acabou" no item.' : 'Use o botão "+ Lançar Compra" para adicionar.'}</p>
       </div>
     `;
     return;
@@ -448,29 +485,37 @@ function renderDespensa(itens) {
 
   listEl.innerHTML = filtrados
     .map((item) => {
+      const acabou = item.pesoBrutoAtual <= 0 || item.precisaComprar;
       const isLow = item.diasRestantes <= 3;
-      const barColor = isLow ? 'bg-tomate' : 'bg-coral';
-      const badgeClass = isLow ? 'bg-tomate text-creme' : 'bg-pessego text-vinho';
+      const barColor = acabou || isLow ? 'bg-tomate' : 'bg-coral';
+      const badgeClass = acabou
+        ? 'bg-tomate text-creme'
+        : isLow
+          ? 'bg-tomate text-creme'
+          : 'bg-pessego text-vinho';
+      const badgeText = acabou
+        ? '🛒 Acabou'
+        : `${item.diasRestantes.toFixed(1).replace('.', ',')} dias`;
 
       return `
-        <div class="card-hover bg-white/80 border border-pessego rounded-3xl p-5 shadow-warm flex flex-col justify-between">
+        <div class="card-hover ${acabou ? 'bg-tomate/5 border-tomate/45' : 'bg-white/80 border-pessego'} border rounded-3xl p-5 shadow-warm flex flex-col justify-between">
           <div>
             <div class="flex items-start justify-between gap-2 mb-3">
               <div class="flex items-center gap-2.5">
                 <span class="w-10 h-10 rounded-2xl bg-pessego/70 flex items-center justify-center text-lg">${item.regra.emoji}</span>
                 <div>
                   <h4 class="text-sm sm:text-base font-extrabold text-vinho leading-tight">${item.nome}</h4>
-                  <span class="text-[11px] font-bold text-vinho/65">${item.categoria} • Pago ${formatBRL(item.valorPago)}</span>
+                  <span class="text-[11px] font-bold text-vinho/65">${item.categoria} • Último preço ${formatBRL(item.valorPago)}</span>
                 </div>
               </div>
               <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl shrink-0 ${badgeClass}">
-                ${item.diasRestantes.toFixed(1).replace('.', ',')} dias
+                ${badgeText}
               </span>
             </div>
 
             <div class="mb-3">
               <div class="flex justify-between text-[11px] font-bold text-vinho/80 mb-1">
-                <span>Restam ${item.pesoBrutoAtual}g cru (${Math.round(item.pesoLiquidoAtual)}g prontos)</span>
+                <span>${acabou ? `Precisa comprar ${item.pesoBrutoInicial}g` : `Restam ${item.pesoBrutoAtual}g cru (${Math.round(item.pesoLiquidoAtual)}g prontos)`}</span>
                 <span>${Math.round(item.percentualRestante)}%</span>
               </div>
               <div class="w-full h-2.5 bg-pessego/60 rounded-full overflow-hidden">
@@ -479,11 +524,16 @@ function renderDespensa(itens) {
             </div>
           </div>
 
-          <div class="pt-3 border-t border-pessego/70 flex items-center justify-between gap-2 text-xs">
+          <div class="pt-3 border-t border-pessego/70 flex items-center justify-between gap-2 text-xs flex-wrap">
             <span class="font-bold text-vinho/75">Custo: <strong class="text-vinho">${formatBRL(item.custoPorDiaItem)}/dia</strong></span>
             <div class="flex items-center gap-1.5">
-              <button data-repor="${item.id}" class="btn-repor btn-spring px-3 py-1.5 rounded-xl bg-pessego/80 hover:bg-coral hover:text-creme text-vinho font-extrabold transition-colors">
-                + Repor
+              ${
+                acabou
+                  ? `<button data-repor="${item.id}" class="btn-repor btn-spring px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold transition-colors">✅ Comprei</button>`
+                  : `<button data-acabou="${item.id}" class="btn-acabou btn-spring px-3 py-1.5 rounded-xl bg-tomate/15 hover:bg-tomate hover:text-creme text-tomate font-extrabold transition-colors">🔴 Acabou</button>`
+              }
+              <button data-edit="${item.id}" title="Editar item" class="btn-edit-item btn-spring px-2.5 py-1.5 rounded-xl bg-pessego/80 hover:bg-coral hover:text-creme text-vinho font-extrabold transition-colors">
+                ✏️
               </button>
               <button data-remove="${item.id}" title="Remover item" class="btn-remove btn-spring px-2.5 py-1.5 rounded-xl bg-creme hover:bg-tomate hover:text-creme text-vinho/70 font-extrabold transition-colors">
                 ✕
@@ -495,8 +545,16 @@ function renderDespensa(itens) {
     })
     .join('');
 
+  listEl.querySelectorAll('.btn-acabou').forEach((btn) => {
+    btn.addEventListener('click', () => marcarAcabou(Number(btn.dataset.acabou)));
+  });
+
   listEl.querySelectorAll('.btn-repor').forEach((btn) => {
     btn.addEventListener('click', () => reporItem(Number(btn.dataset.repor)));
+  });
+
+  listEl.querySelectorAll('.btn-edit-item').forEach((btn) => {
+    btn.addEventListener('click', () => openEditItemModal(Number(btn.dataset.edit)));
   });
 
   listEl.querySelectorAll('.btn-remove').forEach((btn) => {
@@ -623,13 +681,127 @@ function simularUmDia() {
   showToast('🍽️ +1 dia abatido e salvo!');
 }
 
+function marcarAcabou(id) {
+  const item = appState.estoque.find((i) => i.id === id);
+  if (item) {
+    item.pesoBrutoAtual = 0;
+    item.precisaComprar = true;
+    persistState();
+    renderAll();
+    showToast(`🛒 "${item.nome}" movido para Precisa Comprar!`);
+  }
+}
+
 function reporItem(id) {
   const item = appState.estoque.find((i) => i.id === id);
   if (item) {
     item.pesoBrutoAtual = item.pesoBrutoInicial;
+    item.precisaComprar = false;
     persistState();
     renderAll();
     showToast(`✅ ${item.nome} reposto para 100%!`);
+  }
+}
+
+function openEditItemModal(id) {
+  const item = appState.estoque.find((i) => i.id === id);
+  if (!item) return;
+  document.getElementById('edit-item-id').value = item.id;
+  document.getElementById('edit-item-nome').value = item.nome;
+  document.getElementById('edit-item-cat').value = item.categoria;
+  document.getElementById('edit-item-inicial').value = item.pesoBrutoInicial;
+  document.getElementById('edit-item-atual').value = item.pesoBrutoAtual;
+  document.getElementById('edit-item-preco').value = item.valorPago;
+  document.getElementById('modal-edit-item').classList.remove('hidden');
+}
+
+function closeEditItemModal() {
+  document.getElementById('modal-edit-item').classList.add('hidden');
+}
+
+function handleEditItemSubmit(e) {
+  e.preventDefault();
+  const id = Number(document.getElementById('edit-item-id').value);
+  const item = appState.estoque.find((i) => i.id === id);
+  if (!item) return;
+
+  item.nome = document.getElementById('edit-item-nome').value.trim() || item.nome;
+  item.categoria = document.getElementById('edit-item-cat').value;
+  item.pesoBrutoInicial = Math.max(1, parseFloat(document.getElementById('edit-item-inicial').value) || item.pesoBrutoInicial);
+  item.pesoBrutoAtual = Math.max(0, parseFloat(document.getElementById('edit-item-atual').value) || 0);
+  item.valorPago = Math.max(0, parseFloat(document.getElementById('edit-item-preco').value) || 0);
+  item.precisaComprar = item.pesoBrutoAtual <= 0;
+
+  persistState();
+  closeEditItemModal();
+  renderAll();
+  showToast(`✏️ "${item.nome}" atualizado e sincronizado!`);
+}
+
+function copyShoppingListToClipboard() {
+  const itens = appState.estoque.filter((i) => i.pesoBrutoAtual <= 0 || i.precisaComprar);
+  if (!itens.length) return;
+  const total = itens.reduce((acc, i) => acc + Number(i.valorPago || 0), 0);
+  const texto =
+    `🛒 *Lista de Compras — Meu Mercado*\n` +
+    itens.map((i) => `• ${i.nome} (${i.pesoBrutoInicial}g) — ~${formatBRL(i.valorPago)}`).join('\n') +
+    `\n\n💰 *Total estimado:* ${formatBRL(total)}`;
+
+  navigator.clipboard
+    ?.writeText(texto)
+    .then(() => showToast('📋 Lista copiada! Cole no WhatsApp.'))
+    .catch(() => showToast('⚠️ Não foi possível copiar automaticamente.'));
+}
+
+async function handleFetchRegionPrices() {
+  if (!appState.estoque.length) {
+    showToast('Adicione itens na despensa primeiro para consultar os preços.');
+    return;
+  }
+
+  const city = document.getElementById('input-region-city').value.trim() || 'Osasco - SP';
+  const btn = document.getElementById('btn-fetch-region-prices');
+  btn.disabled = true;
+  btn.textContent = '⏳ Buscando...';
+
+  try {
+    const result = await fetchRegionalPrices({ items: appState.estoque, city });
+    const tbody = document.getElementById('region-prices-tbody');
+    tbody.innerHTML = result.itens
+      .map((row) => {
+        const pago = Number(row.vocePagou || 0);
+        const media = Number(row.mediaRegiao || 0);
+        const diff = media > 0 ? ((pago - media) / media) * 100 : 0;
+        let badge = '<span class="px-2 py-0.5 rounded-full bg-pessego text-vinho font-extrabold text-[10px]">Na média</span>';
+        if (diff <= -8) {
+          badge = '<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-[10px]">🔥 Ótimo preço</span>';
+        } else if (diff >= 10) {
+          badge = '<span class="px-2 py-0.5 rounded-full bg-tomate text-creme font-extrabold text-[10px]">⚠️ Acima</span>';
+        }
+
+        return `
+          <tr>
+            <td class="py-2.5 pr-3">
+              <strong class="text-vinho block">${row.nome}</strong>
+              <span class="text-[10px] text-vinho/65">${row.pesoG || ''}g ${row.ondeMaisBarato ? '• ' + row.ondeMaisBarato : ''}</span>
+            </td>
+            <td class="py-2.5 px-2 font-bold text-vinho">${formatBRL(pago)}</td>
+            <td class="py-2.5 px-2 font-extrabold text-vinho">${formatBRL(media)}</td>
+            <td class="py-2.5 pl-2 text-right">${badge}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    document.getElementById('region-prices-empty').classList.add('hidden');
+    document.getElementById('region-prices-table-wrap').classList.remove('hidden');
+    document.getElementById('region-prices-meta').textContent = `Referência: ${result.city} • Atualizado em ${result.atualizadoEm}`;
+    showToast(`📍 Preços de ${result.city} atualizados!`);
+  } catch (err) {
+    showToast(`⚠️ ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '🔎 Atualizar';
   }
 }
 
@@ -1001,6 +1173,15 @@ function init() {
     renderAll();
     showToast(`💰 Orçamento atualizado para ${formatBRL(appState.regras._orcamentoMensal)}!`);
   });
+
+  // Editar item da despensa, copiar lista e preços regionais
+  document.getElementById('btn-close-edit-item').addEventListener('click', closeEditItemModal);
+  document.getElementById('modal-edit-item').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-edit-item') closeEditItemModal();
+  });
+  document.getElementById('form-edit-item').addEventListener('submit', handleEditItemSubmit);
+  document.getElementById('btn-copy-shopping').addEventListener('click', copyShoppingListToClipboard);
+  document.getElementById('btn-fetch-region-prices').addEventListener('click', handleFetchRegionPrices);
 
   // Botões principais
   document.getElementById('btn-open-add').addEventListener('click', openAddModal);
