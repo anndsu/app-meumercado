@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Meu Mercado</string>
+    <string name="title_activity_main">Meu Mercado</string>
+    <string name="package_name">com.meumercado.app</string>
+    <string name="custom_url_scheme">com.meumercado.app</string>
+</resources>

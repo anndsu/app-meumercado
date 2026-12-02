@@ -1,0 +1,123 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: #F8EDE2;
+  color: #653C35;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  overflow: hidden;
+}
+
+/* Botões animados estilo spring */
+.btn-spring {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, background-color 0.2s ease;
+}
+.btn-spring:hover {
+  transform: translateY(-2px) scale(1.015);
+}
+.btn-spring:active {
+  transform: translateY(1px) scale(0.96);
+}
+
+/* Cards com elevação suave */
+.card-hover {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px -10px rgba(101, 60, 53, 0.16);
+}
+
+/* Transição entre abas */
+.tab-fade {
+  animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Animação do Modal */
+.modal-backdrop {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+.modal-panel {
+  animation: popIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.92) translateY(16px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+/* Custom Range Slider */
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  background: transparent;
+}
+input[type=range]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: #F3C7AE;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  height: 22px;
+  width: 22px;
+  border-radius: 50%;
+  background: #D6533C;
+  border: 3px solid #F8EDE2;
+  box-shadow: 0 3px 8px rgba(101, 60, 53, 0.3);
+  margin-top: -7px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+input[type=range]::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+
+/* Scrollbar discreta */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F8EDE2;
+}
+::-webkit-scrollbar-thumb {
+  background: #F3C7AE;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #ED8968;
+}
+
+/* Pulse suave de status */
+@keyframes syncPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.35); opacity: 0.6; }
+}
+.sync-dot {
+  animation: syncPulse 2.2s infinite ease-in-out;
+}
+
+/* Safe area para celulares com barra de gestos */
+.safe-bottom {
+  padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+}

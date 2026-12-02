@@ -1,0 +1,18 @@
+{
+  "name": "Meu Mercado — Nutrição & Despensa",
+  "short_name": "Meu Mercado",
+  "description": "Controle inteligente de despensa, custo diário real e rendimento nutricional no PC e celular.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8EDE2",
+  "theme_color": "#653C35",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

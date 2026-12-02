@@ -1,0 +1,757 @@
+import './style.css';
+import {
+  loadSavedData,
+  saveData,
+  getCloudConfig,
+  isCloudConfigured,
+  saveCloudConfig,
+  clearCloudConfig,
+  pullFromCloud,
+  subscribeCloudChanges
+} from './storage.js';
+
+const initial = loadSavedData();
+
+const appState = {
+  activeTab: 'dashboard',
+  filterCat: 'todos',
+  regras: initial.regras,
+  estoque: initial.estoque
+};
+
+let deferredInstallPrompt = null;
+
+const formatBRL = (val) =>
+  val.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function setSyncStatus(state) {
+  const headerText = document.getElementById('sync-status-text');
+  const headerDot = document.getElementById('sync-dot-header');
+  const deskTitle = document.getElementById('sync-title-desk');
+  const deskDesc = document.getElementById('sync-desc-desk');
+  const deskDot = document.getElementById('sync-dot-desk');
+
+  const states = {
+    local: {
+      badge: 'Save Local',
+      title: 'Save Local',
+      desc: 'Conecte seu Supabase gratuito para sincronizar PC e Celular em tempo real.',
+      dotHeader: 'bg-amber-500',
+      dotDesk: 'bg-amber-400'
+    },
+    syncing: {
+      badge: 'Sincronizando...',
+      title: 'Sincronizando...',
+      desc: 'Enviando alterações para a nuvem...',
+      dotHeader: 'bg-sky-500',
+      dotDesk: 'bg-sky-400'
+    },
+    synced: {
+      badge: 'PC & Celular OK',
+      title: 'Nuvem Sincronizada',
+      desc: `Conectado ao código "${getCloudConfig().syncCode}". Alterações aparecem na hora.`,
+      dotHeader: 'bg-emerald-600',
+      dotDesk: 'bg-emerald-400'
+    },
+    offline: {
+      badge: 'Modo Offline',
+      title: 'Sem Internet (Local)',
+      desc: 'Salvo neste dispositivo. Sincroniza assim que a conexão voltar.',
+      dotHeader: 'bg-orange-500',
+      dotDesk: 'bg-orange-400'
+    }
+  };
+
+  const s = states[state] || states.local;
+  headerText.textContent = s.badge;
+  headerDot.className = `w-2 h-2 rounded-full ${s.dotHeader} sync-dot`;
+  deskTitle.textContent = s.title;
+  deskDesc.textContent = s.desc;
+  deskDot.className = `w-2.5 h-2.5 rounded-full ${s.dotDesk} sync-dot`;
+}
+
+function persistState() {
+  saveData({ regras: appState.regras, estoque: appState.estoque }, setSyncStatus);
+}
+
+async function connectAndSyncCloud(showFeedback = false) {
+  if (!isCloudConfigured()) {
+    setSyncStatus('local');
+    return;
+  }
+
+  setSyncStatus('syncing');
+  const res = await pullFromCloud();
+
+  if (res.status === 'synced') {
+    if (res.updated && res.data) {
+      appState.regras = res.data.regras;
+      appState.estoque = res.data.estoque;
+      renderAll();
+    }
+    setSyncStatus('synced');
+    subscribeCloudChanges((remoteData) => {
+      appState.regras = remoteData.regras;
+      appState.estoque = remoteData.estoque;
+      renderAll();
+      setSyncStatus('synced');
+      showToast('☁️ Atualizado em tempo real pelo outro dispositivo!');
+    });
+    if (showFeedback) showToast('☁️ Sincronizado com a nuvem!');
+  } else if (res.status === 'offline') {
+    setSyncStatus('offline');
+    if (showFeedback) showToast('📡 Sem internet — dados salvos localmente.');
+  } else {
+    setSyncStatus('offline');
+    if (showFeedback) showToast(`⚠️ Erro na nuvem: ${res.message || 'verifique URL/Key'}`);
+  }
+}
+
+function openSyncModal() {
+  const cfg = getCloudConfig();
+  document.getElementById('sync-input-url').value = cfg.url || '';
+  document.getElementById('sync-input-key').value = cfg.anonKey || '';
+  document.getElementById('sync-input-code').value = cfg.syncCode || 'minha-casa-01';
+  document.getElementById('modal-sync').classList.remove('hidden');
+}
+
+function closeSyncModal() {
+  document.getElementById('modal-sync').classList.add('hidden');
+}
+
+// =========================================================
+// NAVEGAÇÃO ENTRE ABAS
+// =========================================================
+function switchTab(tabName) {
+  appState.activeTab = tabName;
+  const views = ['dashboard', 'despensa', 'regras', 'gondola'];
+  const titles = {
+    dashboard: ['Visão Geral', 'Resumo nutricional e financeiro da casa'],
+    despensa: ['Minha Despensa', 'Estoque vivo com rendimento líquido e previsão de fim'],
+    regras: ['Regras & Nutrição', 'Configure o consumo da casa e fatores de cocção'],
+    gondola: ['Modo Gôndola', 'Compare preço real por quilo pronto direto no mercado']
+  };
+
+  views.forEach((v) => {
+    const el = document.getElementById(`view-${v}`);
+    if (v === tabName) {
+      el.classList.remove('hidden');
+      el.classList.remove('tab-fade');
+      void el.offsetWidth;
+      el.classList.add('tab-fade');
+    } else {
+      el.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('page-title').textContent = titles[tabName][0];
+  document.getElementById('page-subtitle').textContent = titles[tabName][1];
+
+  document.querySelectorAll('.nav-btn-desktop').forEach((btn) => {
+    if (btn.dataset.tab === tabName) {
+      btn.className = 'nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold bg-tomate text-creme shadow-btn';
+    } else {
+      btn.className = 'nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold text-pessego hover:bg-creme/10 hover:text-creme';
+    }
+  });
+
+  document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
+    if (btn.dataset.tab === tabName) {
+      btn.className = 'nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl bg-tomate text-creme';
+    } else {
+      btn.className = 'nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-pessego';
+    }
+  });
+
+  document.getElementById('content-scroll').scrollTop = 0;
+}
+
+// =========================================================
+// MOTOR DE CÁLCULOS NUTRICIONAIS & FINANCEIROS
+// =========================================================
+function calculateMetrics() {
+  let totalGastoMes = 0;
+  let custoDiarioTotal = 0;
+  const catStats = {
+    'Proteína': { pesoLiquidoTotal: 0, custoDia: 0, gasto: 0 },
+    'Carboidrato': { pesoLiquidoTotal: 0, custoDia: 0, gasto: 0 },
+    'Mercearia': { pesoLiquidoTotal: 0, custoDia: 0, gasto: 0 }
+  };
+
+  const itensCalculados = appState.estoque.map((item) => {
+    const regra = appState.regras[item.categoria];
+    const pesoLiquidoInicial = item.pesoBrutoInicial * regra.fatorCoccao;
+    const pesoLiquidoAtual = item.pesoBrutoAtual * regra.fatorCoccao;
+    const diasTotaisCompra = pesoLiquidoInicial / regra.consumoDiario;
+    const diasRestantes = pesoLiquidoAtual / regra.consumoDiario;
+    const custoPorDiaItem = item.valorPago / (diasTotaisCompra || 1);
+    const percentualRestante = Math.max(
+      0,
+      Math.min(100, (item.pesoBrutoAtual / (item.pesoBrutoInicial || 1)) * 100)
+    );
+
+    totalGastoMes += item.valorPago;
+    if (catStats[item.categoria]) {
+      catStats[item.categoria].pesoLiquidoTotal += pesoLiquidoAtual;
+      catStats[item.categoria].gasto += item.valorPago;
+    }
+
+    return {
+      ...item,
+      regra,
+      pesoLiquidoAtual,
+      diasRestantes,
+      custoPorDiaItem,
+      percentualRestante
+    };
+  });
+
+  Object.keys(catStats).forEach((cat) => {
+    const itensCat = itensCalculados.filter((i) => i.categoria === cat);
+    if (itensCat.length > 0) {
+      const mediaCustoDia =
+        itensCat.reduce((acc, i) => acc + i.custoPorDiaItem, 0) / itensCat.length;
+      catStats[cat].custoDia = mediaCustoDia;
+      custoDiarioTotal += mediaCustoDia;
+    }
+  });
+
+  const diasPorCat = Object.keys(catStats).map(
+    (cat) => catStats[cat].pesoLiquidoTotal / appState.regras[cat].consumoDiario
+  );
+  const autonomiaMedia = Math.round(
+    diasPorCat.reduce((a, b) => a + b, 0) / (diasPorCat.length || 1)
+  );
+
+  const itemCritico = [...itensCalculados].sort(
+    (a, b) => a.diasRestantes - b.diasRestantes
+  )[0];
+
+  return {
+    itensCalculados,
+    totalGastoMes,
+    custoDiarioTotal,
+    autonomiaMedia,
+    catStats,
+    itemCritico
+  };
+}
+
+// =========================================================
+// RENDERIZAÇÃO DA INTERFACE
+// =========================================================
+function renderAll() {
+  const data = calculateMetrics();
+  const tetoMensal = 600;
+  const pctTeto = Math.min(100, Math.round((data.totalGastoMes / tetoMensal) * 100));
+
+  document.getElementById('badge-estoque-desk').textContent = data.itensCalculados.length;
+  document.getElementById('kpi-custo-dia').textContent = formatBRL(data.custoDiarioTotal);
+  document.getElementById('kpi-projecao-mes').innerHTML = `Projeção mensal: <strong class="text-creme">${formatBRL(data.custoDiarioTotal * 30)}</strong> (base consumo)`;
+  document.getElementById('kpi-autonomia').textContent = `${data.autonomiaMedia} dias`;
+  document.getElementById('kpi-total-gasto').textContent = formatBRL(data.totalGastoMes);
+  document.getElementById('kpi-teto-bar').style.width = `${pctTeto}%`;
+  document.getElementById('kpi-teto-text').textContent = `${pctTeto}% do teto mensal de ${formatBRL(tetoMensal)}`;
+
+  if (data.itemCritico) {
+    document.getElementById('alerta-titulo').textContent = `${data.itemCritico.nome} acaba em ${data.itemCritico.diasRestantes.toFixed(1).replace('.', ',')} dias!`;
+    document.getElementById('alerta-desc').innerHTML = `Restam <strong>${Math.round(data.itemCritico.pesoLiquidoAtual)}g prontos</strong> (${data.itemCritico.pesoBrutoAtual}g cru × ${data.itemCritico.regra.fatorCoccao} cocção) para consumo de <strong>${data.itemCritico.regra.consumoDiario}g/dia</strong>.`;
+  } else {
+    document.getElementById('alerta-titulo').textContent = 'Despensa vazia!';
+    document.getElementById('alerta-desc').textContent = 'Clique em "Lançar Compra" para começar a controlar seu estoque.';
+  }
+
+  const catBarsEl = document.getElementById('category-bars');
+  catBarsEl.innerHTML = Object.keys(data.catStats)
+    .map((cat) => {
+      const info = data.catStats[cat];
+      const regra = appState.regras[cat];
+      const pct =
+        data.custoDiarioTotal > 0
+          ? Math.round((info.custoDia / data.custoDiarioTotal) * 100)
+          : 0;
+      return `
+        <div>
+          <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+            <span class="flex items-center gap-1.5 text-vinho">${regra.emoji} ${cat}</span>
+            <span class="text-vinho">${formatBRL(info.custoDia)}/dia <span class="text-vinho/60">(${pct}%)</span></span>
+          </div>
+          <div class="w-full h-3 bg-pessego/60 rounded-full overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-coral to-tomate rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  document.getElementById('sim-prot').textContent = `${appState.regras['Proteína'].consumoDiario}g prontos`;
+  document.getElementById('sim-carb').textContent = `${appState.regras['Carboidrato'].consumoDiario}g prontos`;
+  document.getElementById('sim-outros').textContent = `${appState.regras['Mercearia'].consumoDiario}g / dia`;
+
+  renderDespensa(data.itensCalculados);
+  renderRegras();
+}
+
+function renderDespensa(itens) {
+  const listEl = document.getElementById('despensa-list');
+  const filtrados =
+    appState.filterCat === 'todos'
+      ? itens
+      : itens.filter((i) => i.categoria === appState.filterCat);
+
+  if (filtrados.length === 0) {
+    listEl.innerHTML = `
+      <div class="col-span-full bg-white/75 border border-pessego rounded-3xl p-8 text-center">
+        <p class="text-sm font-extrabold text-vinho">Nenhum item nesta categoria.</p>
+        <p class="text-xs text-vinho/70 mt-1">Use o botão "+ Lançar Compra" para adicionar.</p>
+      </div>
+    `;
+    return;
+  }
+
+  listEl.innerHTML = filtrados
+    .map((item) => {
+      const isLow = item.diasRestantes <= 3;
+      const barColor = isLow ? 'bg-tomate' : 'bg-coral';
+      const badgeClass = isLow ? 'bg-tomate text-creme' : 'bg-pessego text-vinho';
+
+      return `
+        <div class="card-hover bg-white/80 border border-pessego rounded-3xl p-5 shadow-warm flex flex-col justify-between">
+          <div>
+            <div class="flex items-start justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2.5">
+                <span class="w-10 h-10 rounded-2xl bg-pessego/70 flex items-center justify-center text-lg">${item.regra.emoji}</span>
+                <div>
+                  <h4 class="text-sm sm:text-base font-extrabold text-vinho leading-tight">${item.nome}</h4>
+                  <span class="text-[11px] font-bold text-vinho/65">${item.categoria} • Pago ${formatBRL(item.valorPago)}</span>
+                </div>
+              </div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-xl shrink-0 ${badgeClass}">
+                ${item.diasRestantes.toFixed(1).replace('.', ',')} dias
+              </span>
+            </div>
+
+            <div class="mb-3">
+              <div class="flex justify-between text-[11px] font-bold text-vinho/80 mb-1">
+                <span>Restam ${item.pesoBrutoAtual}g cru (${Math.round(item.pesoLiquidoAtual)}g prontos)</span>
+                <span>${Math.round(item.percentualRestante)}%</span>
+              </div>
+              <div class="w-full h-2.5 bg-pessego/60 rounded-full overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all duration-500" style="width: ${item.percentualRestante}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-pessego/70 flex items-center justify-between gap-2 text-xs">
+            <span class="font-bold text-vinho/75">Custo: <strong class="text-vinho">${formatBRL(item.custoPorDiaItem)}/dia</strong></span>
+            <div class="flex items-center gap-1.5">
+              <button data-repor="${item.id}" class="btn-repor btn-spring px-3 py-1.5 rounded-xl bg-pessego/80 hover:bg-coral hover:text-creme text-vinho font-extrabold transition-colors">
+                + Repor
+              </button>
+              <button data-remove="${item.id}" title="Remover item" class="btn-remove btn-spring px-2.5 py-1.5 rounded-xl bg-creme hover:bg-tomate hover:text-creme text-vinho/70 font-extrabold transition-colors">
+                ✕
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.btn-repor').forEach((btn) => {
+    btn.addEventListener('click', () => reporItem(Number(btn.dataset.repor)));
+  });
+
+  listEl.querySelectorAll('.btn-remove').forEach((btn) => {
+    btn.addEventListener('click', () => removeItem(Number(btn.dataset.remove)));
+  });
+}
+
+function renderRegras() {
+  const container = document.getElementById('rules-container');
+  let totalDia = 0;
+
+  container.innerHTML = Object.keys(appState.regras)
+    .map((cat) => {
+      const r = appState.regras[cat];
+      totalDia += r.consumoDiario;
+      const semanal = ((r.consumoDiario * 7) / 1000).toFixed(2).replace('.', ',');
+      const mensal = ((r.consumoDiario * 30) / 1000).toFixed(1).replace('.', ',');
+
+      return `
+        <div class="bg-white/80 border border-pessego rounded-3xl p-5 shadow-warm space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${r.emoji}</span>
+            <div>
+              <h4 class="text-sm sm:text-base font-extrabold text-vinho">${r.nome}</h4>
+              <p class="text-[11px] text-vinho/70 font-medium">${r.dica}</p>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between text-xs font-extrabold mb-1.5">
+              <span class="text-vinho/80">Meta da Casa / Dia:</span>
+              <span class="text-tomate text-sm">${r.consumoDiario}g prontos</span>
+            </div>
+            <input type="range" min="20" max="1200" step="10" value="${r.consumoDiario}" data-rule-cat="${cat}" data-rule-field="consumoDiario" class="rule-input">
+            <div class="flex justify-between text-[11px] font-bold text-vinho/65 mt-1">
+              <span>Semana: ${semanal} kg</span>
+              <span>Mês: ${mensal} kg</span>
+            </div>
+          </div>
+
+          <div class="pt-3 border-t border-pessego/70 flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-vinho/80">Fator de Cocção:</span>
+            <select data-rule-cat="${cat}" data-rule-field="fatorCoccao" class="rule-select px-3 py-1.5 rounded-xl bg-creme border border-pessego text-xs font-extrabold text-vinho focus:outline-none">
+              <option value="0.70" ${r.fatorCoccao == 0.70 ? 'selected' : ''}>0.70x (Perde 30% - Carnes)</option>
+              <option value="0.75" ${r.fatorCoccao == 0.75 ? 'selected' : ''}>0.75x (Perde 25% - Frango)</option>
+              <option value="1.00" ${r.fatorCoccao == 1.00 ? 'selected' : ''}>1.00x (Neutro - Mercearia)</option>
+              <option value="2.20" ${r.fatorCoccao == 2.20 ? 'selected' : ''}>2.20x (Rende 2,2x - Feijão)</option>
+              <option value="2.50" ${r.fatorCoccao == 2.50 ? 'selected' : ''}>2.50x (Rende 2,5x - Arroz)</option>
+            </select>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  container.querySelectorAll('.rule-input').forEach((el) => {
+    el.addEventListener('input', (e) => {
+      updateRegra(e.target.dataset.ruleCat, e.target.dataset.ruleField, e.target.value);
+    });
+  });
+
+  container.querySelectorAll('.rule-select').forEach((el) => {
+    el.addEventListener('change', (e) => {
+      updateRegra(e.target.dataset.ruleCat, e.target.dataset.ruleField, e.target.value);
+    });
+  });
+
+  document.getElementById('rule-sum-day').textContent = `${totalDia}g / dia`;
+  document.getElementById('rule-sum-week').textContent = `${((totalDia * 7) / 1000).toFixed(2).replace('.', ',')} kg / sem`;
+  document.getElementById('rule-sum-month').textContent = `${((totalDia * 30) / 1000).toFixed(1).replace('.', ',')} kg / mês`;
+}
+
+// =========================================================
+// AÇÕES INTERATIVAS
+// =========================================================
+function updateRegra(cat, field, val) {
+  appState.regras[cat][field] = parseFloat(val);
+  persistState();
+  renderAll();
+}
+
+function applyPreset(type) {
+  if (type === 'casal_fit') {
+    appState.regras['Proteína'].consumoDiario = 650;
+    appState.regras['Carboidrato'].consumoDiario = 300;
+    appState.regras['Mercearia'].consumoDiario = 35;
+    showToast('💪 Preset "Casal Foco Proteína" aplicado!');
+  } else if (type === 'economico') {
+    appState.regras['Proteína'].consumoDiario = 400;
+    appState.regras['Carboidrato'].consumoDiario = 450;
+    appState.regras['Mercearia'].consumoDiario = 25;
+    showToast('⚖️ Preset "Equilibrado" aplicado!');
+  } else {
+    appState.regras['Proteína'].consumoDiario = 250;
+    appState.regras['Carboidrato'].consumoDiario = 200;
+    appState.regras['Mercearia'].consumoDiario = 20;
+    showToast('🧑 Preset "1 Pessoa" aplicado!');
+  }
+  persistState();
+  renderAll();
+}
+
+function filterDespensa(cat) {
+  appState.filterCat = cat;
+  document.querySelectorAll('.filter-chip').forEach((btn) => {
+    if (btn.dataset.filter === cat) {
+      btn.className = 'filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-extrabold bg-vinho text-creme';
+    } else {
+      btn.className = 'filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego';
+    }
+  });
+  renderAll();
+}
+
+function simularUmDia() {
+  appState.estoque.forEach((item) => {
+    const regra = appState.regras[item.categoria];
+    const brutoConsumido = regra.consumoDiario / regra.fatorCoccao;
+    const qtdItensCat = appState.estoque.filter((i) => i.categoria === item.categoria).length;
+    item.pesoBrutoAtual = Math.max(0, Math.round(item.pesoBrutoAtual - brutoConsumido / qtdItensCat));
+  });
+  persistState();
+  renderAll();
+  showToast('🍽️ +1 dia abatido e salvo!');
+}
+
+function reporItem(id) {
+  const item = appState.estoque.find((i) => i.id === id);
+  if (item) {
+    item.pesoBrutoAtual = item.pesoBrutoInicial;
+    persistState();
+    renderAll();
+    showToast(`✅ ${item.nome} reposto para 100%!`);
+  }
+}
+
+function removeItem(id) {
+  const item = appState.estoque.find((i) => i.id === id);
+  if (!item) return;
+  appState.estoque = appState.estoque.filter((i) => i.id !== id);
+  persistState();
+  renderAll();
+  showToast(`🗑️ ${item.nome} removido da despensa.`);
+}
+
+// =========================================================
+// MODAL DE NOVA COMPRA
+// =========================================================
+function openAddModal() {
+  document.getElementById('modal-add').classList.remove('hidden');
+  updateModalPreview();
+  document.getElementById('input-nome').focus();
+}
+
+function closeAddModal() {
+  document.getElementById('modal-add').classList.add('hidden');
+}
+
+function updateModalPreview() {
+  const cat = document.getElementById('input-cat').value;
+  const peso = parseFloat(document.getElementById('input-peso').value) || 0;
+  const preco = parseFloat(document.getElementById('input-preco').value) || 0;
+  const regra = appState.regras[cat];
+
+  const liquido = peso * regra.fatorCoccao;
+  const dias = liquido / regra.consumoDiario;
+  const custoDia = dias > 0 ? preco / dias : 0;
+
+  document.getElementById('prev-liquido').textContent = `${Math.round(liquido)}g prontos`;
+  document.getElementById('prev-dias').textContent = `+${dias.toFixed(1).replace('.', ',')} dias`;
+  document.getElementById('prev-custo-dia').textContent = `${formatBRL(custoDia)} / dia`;
+}
+
+function handleAddItem(e) {
+  e.preventDefault();
+  const nome = document.getElementById('input-nome').value.trim();
+  const categoria = document.getElementById('input-cat').value;
+  const peso = parseFloat(document.getElementById('input-peso').value);
+  const valorPago = parseFloat(document.getElementById('input-preco').value);
+
+  if (!nome || peso <= 0) return;
+
+  appState.estoque.unshift({
+    id: Date.now(),
+    nome,
+    categoria,
+    pesoBrutoInicial: peso,
+    pesoBrutoAtual: peso,
+    valorPago
+  });
+
+  persistState();
+  document.getElementById('input-nome').value = '';
+  closeAddModal();
+  renderAll();
+  switchTab('despensa');
+  showToast(`✅ "${nome}" salvo na despensa!`);
+}
+
+// =========================================================
+// CALCULADORA DE GÔNDOLA
+// =========================================================
+function calcGondola() {
+  const nomeA = document.getElementById('gond-a-nome').value || 'Opção A';
+  const precoA = parseFloat(document.getElementById('gond-a-preco').value) || 0;
+  const pesoA = parseFloat(document.getElementById('gond-a-peso').value) || 1;
+  const fatorA = parseFloat(document.getElementById('gond-a-fator').value) || 1;
+
+  const nomeB = document.getElementById('gond-b-nome').value || 'Opção B';
+  const precoB = parseFloat(document.getElementById('gond-b-preco').value) || 0;
+  const pesoB = parseFloat(document.getElementById('gond-b-peso').value) || 1;
+  const fatorB = parseFloat(document.getElementById('gond-b-fator').value) || 1;
+
+  const liqA = pesoA * fatorA;
+  const liqB = pesoB * fatorB;
+
+  const custoKgA = liqA > 0 ? precoA / (liqA / 1000) : 0;
+  const custoKgB = liqB > 0 ? precoB / (liqB / 1000) : 0;
+
+  document.getElementById('gond-a-liq').textContent = `${Math.round(liqA)}g prontos`;
+  document.getElementById('gond-a-kg').textContent = `${formatBRL(custoKgA)}/kg`;
+
+  document.getElementById('gond-b-liq').textContent = `${Math.round(liqB)}g prontos`;
+  document.getElementById('gond-b-kg').textContent = `${formatBRL(custoKgB)}/kg`;
+
+  const cardA = document.getElementById('card-op-a');
+  const cardB = document.getElementById('card-op-b');
+  const winA = document.getElementById('badge-win-a');
+  const winB = document.getElementById('badge-win-b');
+
+  if (custoKgA < custoKgB && custoKgA > 0) {
+    cardA.classList.add('border-emerald-600');
+    cardA.classList.remove('border-pessego');
+    cardB.classList.remove('border-emerald-600');
+    cardB.classList.add('border-pessego');
+    winA.classList.remove('hidden');
+    winB.classList.add('hidden');
+    const econ = Math.round(((custoKgB - custoKgA) / custoKgB) * 100);
+    document.getElementById('veredito-titulo').textContent = `${nomeA} compensa ${econ}% a mais!`;
+    document.getElementById('veredito-desc').textContent = `O quilo pronto no prato sai por ${formatBRL(custoKgA)} contra ${formatBRL(custoKgB)} da outra opção.`;
+  } else if (custoKgB < custoKgA && custoKgB > 0) {
+    cardB.classList.add('border-emerald-600');
+    cardB.classList.remove('border-pessego');
+    cardA.classList.remove('border-emerald-600');
+    cardA.classList.add('border-pessego');
+    winB.classList.remove('hidden');
+    winA.classList.add('hidden');
+    const econ = Math.round(((custoKgA - custoKgB) / custoKgA) * 100);
+    document.getElementById('veredito-titulo').textContent = `${nomeB} compensa ${econ}% a mais!`;
+    document.getElementById('veredito-desc').textContent = `O quilo pronto no prato sai por ${formatBRL(custoKgB)} contra ${formatBRL(custoKgA)} da outra opção.`;
+  }
+}
+
+// =========================================================
+// TOAST & PWA INSTALL
+// =========================================================
+function showToast(msg) {
+  const box = document.getElementById('toast-box');
+  const toast = document.createElement('div');
+  toast.className = 'bg-vinho text-creme border border-coral/40 text-xs font-extrabold px-4 py-3 rounded-2xl shadow-warm-lg tab-fade';
+  toast.textContent = msg;
+  box.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transform = 'translateY(8px)';
+    toast.style.transition = 'all 0.25s ease';
+    setTimeout(() => toast.remove(), 250);
+  }, 2600);
+}
+
+async function promptInstallPWA() {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  if (outcome === 'accepted') {
+    showToast('🎉 Meu Mercado instalado com sucesso!');
+  }
+  deferredInstallPrompt = null;
+  document.getElementById('btn-install-desktop').classList.add('hidden');
+  document.getElementById('btn-install-mobile').classList.add('hidden');
+}
+
+// =========================================================
+// INICIALIZAÇÃO & EVENT LISTENERS
+// =========================================================
+function init() {
+  // Navegação
+  document.querySelectorAll('.nav-btn-desktop, .nav-btn-mobile').forEach((btn) => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Botões principais
+  document.getElementById('btn-open-add').addEventListener('click', openAddModal);
+  document.getElementById('btn-close-add').addEventListener('click', closeAddModal);
+  document.getElementById('btn-go-despensa').addEventListener('click', () => switchTab('despensa'));
+  document.getElementById('btn-simular-dia').addEventListener('click', simularUmDia);
+
+  // Sync check & modal
+  document.getElementById('btn-sync-desk').addEventListener('click', async () => {
+    const icon = document.getElementById('sync-icon-desk');
+    icon.classList.add('animate-spin');
+    if (isCloudConfigured()) {
+      await connectAndSyncCloud(true);
+    } else {
+      openSyncModal();
+    }
+    setTimeout(() => icon.classList.remove('animate-spin'), 500);
+  });
+
+  document.getElementById('btn-config-sync-desk').addEventListener('click', openSyncModal);
+  document.getElementById('btn-open-sync').addEventListener('click', openSyncModal);
+  document.getElementById('btn-close-sync').addEventListener('click', closeSyncModal);
+  document.getElementById('modal-sync').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-sync') closeSyncModal();
+  });
+
+  document.getElementById('form-sync-config').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    saveCloudConfig({
+      url: document.getElementById('sync-input-url').value,
+      anonKey: document.getElementById('sync-input-key').value,
+      syncCode: document.getElementById('sync-input-code').value
+    });
+    closeSyncModal();
+    await connectAndSyncCloud(true);
+  });
+
+  document.getElementById('btn-disconnect-sync').addEventListener('click', () => {
+    clearCloudConfig();
+    setSyncStatus('local');
+    closeSyncModal();
+    showToast('💾 Desconectado da nuvem (modo local).');
+  });
+
+  window.addEventListener('online', () => {
+    if (isCloudConfigured()) connectAndSyncCloud(false);
+  });
+  window.addEventListener('offline', () => {
+    if (isCloudConfigured()) setSyncStatus('offline');
+  });
+
+  // Filtros despensa
+  document.querySelectorAll('.filter-chip').forEach((btn) => {
+    btn.addEventListener('click', () => filterDespensa(btn.dataset.filter));
+  });
+
+  // Presets de regras
+  document.querySelectorAll('.btn-preset').forEach((btn) => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  // Modal form
+  document.getElementById('form-add-item').addEventListener('submit', handleAddItem);
+  ['input-cat', 'input-peso', 'input-preco'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', updateModalPreview);
+    document.getElementById(id).addEventListener('change', updateModalPreview);
+  });
+
+  // Fecha modal ao clicar fora
+  document.getElementById('modal-add').addEventListener('click', (e) => {
+    if (e.target.id === 'modal-add') closeAddModal();
+  });
+
+  // Gôndola
+  document.querySelectorAll('.gond-input').forEach((el) => {
+    el.addEventListener('input', calcGondola);
+    el.addEventListener('change', calcGondola);
+  });
+
+  // PWA Install prompt
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    document.getElementById('btn-install-desktop').classList.remove('hidden');
+    document.getElementById('btn-install-mobile').classList.remove('hidden');
+  });
+
+  document.getElementById('btn-install-desktop').addEventListener('click', promptInstallPWA);
+  document.getElementById('btn-install-mobile').addEventListener('click', promptInstallPWA);
+
+  // Registra Service Worker para funcionamento offline
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch((err) => {
+        console.warn('Service Worker não registrado:', err);
+      });
+    });
+  }
+
+  renderAll();
+  calcGondola();
+  connectAndSyncCloud(false);
+}
+
+init();

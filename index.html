@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Meu Mercado — Nutrição & Despensa</title>
+
+  <!-- PWA Meta Tags -->
+  <meta name="description" content="Controle inteligente de despensa, custo diário real e rendimento nutricional no PC e celular." />
+  <meta name="theme-color" content="#653C35" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Meu Mercado" />
+
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/icon.svg" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'sans-serif'],
+          },
+          colors: {
+            creme: '#F8EDE2',
+            pessego: '#F3C7AE',
+            coral: '#ED8968',
+            tomate: '#D6533C',
+            vinho: '#653C35',
+          },
+          boxShadow: {
+            'warm': '0 10px 30px -8px rgba(101, 60, 53, 0.12)',
+            'warm-lg': '0 20px 45px -12px rgba(101, 60, 53, 0.22)',
+            'btn': '0 8px 20px -4px rgba(214, 83, 60, 0.45)',
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="h-screen w-screen bg-creme text-vinho overflow-hidden">
+
+  <!-- LAYOUT PRINCIPAL RESPONSIVO (Sidebar no Desktop / Bottom Nav no Mobile) -->
+  <div class="h-full w-full flex flex-col md:flex-row overflow-hidden">
+
+    <!-- SIDEBAR DESKTOP -->
+    <aside class="hidden md:flex w-64 bg-vinho text-creme flex-col justify-between p-5 shrink-0">
+      <div>
+        <!-- Logo Meu Mercado -->
+        <div class="flex items-center gap-3 mb-8 px-1">
+          <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-coral to-tomate flex items-center justify-center shadow-btn shrink-0">
+            <svg class="w-6 h-6 text-creme" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight leading-none">Meu Mercado</h1>
+            <span class="text-[11px] font-medium text-pessego">Nutrição & Despensa</span>
+          </div>
+        </div>
+
+        <!-- Menu de Navegação Desktop -->
+        <nav class="space-y-2" id="desktop-nav">
+          <button data-tab="dashboard" class="nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold bg-tomate text-creme shadow-btn">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            <span>Visão Geral</span>
+          </button>
+
+          <button data-tab="despensa" class="nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold text-pessego hover:bg-creme/10 hover:text-creme">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+            <span>Minha Despensa</span>
+            <span id="badge-estoque-desk" class="ml-auto bg-coral text-vinho text-xs font-extrabold px-2 py-0.5 rounded-full">5</span>
+          </button>
+
+          <button data-tab="regras" class="nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold text-pessego hover:bg-creme/10 hover:text-creme">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+            <span>Regras & Nutrição</span>
+          </button>
+
+          <button data-tab="gondola" class="nav-btn-desktop w-full btn-spring flex items-center gap-3 px-4 py-3.5 rounded-2xl text-sm font-bold text-pessego hover:bg-creme/10 hover:text-creme">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+            <span>Modo Gôndola</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Card de Status + Instalar App -->
+      <div class="space-y-3">
+        <button id="btn-install-desktop" class="hidden btn-spring w-full py-2.5 px-3 rounded-2xl bg-coral hover:bg-tomate text-creme text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+          <span>Instalar App no PC</span>
+        </button>
+
+        <div class="bg-creme/10 border border-pessego/20 rounded-2xl p-4">
+          <div class="flex items-center gap-2.5 mb-1.5">
+            <span id="sync-dot-desk" class="w-2.5 h-2.5 rounded-full bg-amber-400 sync-dot"></span>
+            <span id="sync-title-desk" class="text-xs font-extrabold text-creme tracking-wide">Save Local</span>
+          </div>
+          <p id="sync-desc-desk" class="text-[11px] text-pessego/90 leading-relaxed mb-3">
+            Conecte seu Supabase gratuito para sincronizar PC e Celular em tempo real.
+          </p>
+          <div class="flex gap-1.5">
+            <button id="btn-sync-desk" class="btn-spring flex-1 py-2 px-2.5 rounded-xl bg-pessego/20 hover:bg-pessego/30 text-creme text-xs font-bold flex items-center justify-center gap-1.5">
+              <svg id="sync-icon-desk" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              <span>Sincronizar</span>
+            </button>
+            <button id="btn-config-sync-desk" title="Configurar Nuvem" class="btn-spring py-2 px-2.5 rounded-xl bg-coral/30 hover:bg-coral/50 text-creme text-xs font-bold">
+              ⚙️
+            </button>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ÁREA DE CONTEÚDO PRINCIPAL -->
+    <main class="flex-1 flex flex-col overflow-hidden bg-creme">
+
+      <!-- Header Superior do App -->
+      <header class="px-4 sm:px-8 pt-4 sm:pt-5 pb-3.5 sm:pb-4 flex items-center justify-between gap-3 border-b border-pessego/60 shrink-0 bg-creme/95 backdrop-blur-sm z-20">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 id="page-title" class="text-xl sm:text-2xl font-extrabold text-vinho tracking-tight truncate">Visão Geral</h2>
+            <button id="btn-open-sync" title="Configurar sincronização na nuvem" class="btn-spring inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-pessego/70 hover:bg-pessego text-vinho cursor-pointer">
+              <span id="sync-dot-header" class="w-2 h-2 rounded-full bg-amber-500 sync-dot"></span>
+              <span id="sync-status-text">Save Local</span>
+            </button>
+          </div>
+          <p id="page-subtitle" class="text-xs sm:text-sm text-vinho/75 font-medium mt-0.5 truncate">Resumo nutricional e financeiro da casa</p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- Botão Instalar App no Mobile -->
+          <button id="btn-install-mobile" class="hidden md:hidden btn-spring bg-pessego text-vinho font-extrabold text-xs px-3 py-2.5 rounded-2xl flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+            <span>Instalar</span>
+          </button>
+
+          <!-- Botão Principal CTA "+ Lançar Compra" -->
+          <button id="btn-open-add" class="btn-spring bg-tomate hover:bg-tomate/95 text-creme font-extrabold text-xs sm:text-sm px-3.5 sm:px-5 py-2.5 sm:py-3 rounded-2xl shadow-btn flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            <span class="hidden sm:inline">Lançar Compra</span>
+            <span class="sm:hidden">Lançar</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- CONTAINER DAS TELAS -->
+      <div id="content-scroll" class="flex-1 overflow-y-auto px-4 sm:px-8 py-5 pb-24 md:pb-10">
+
+        <!-- TELA 1: VISÃO GERAL -->
+        <section id="view-dashboard" class="tab-fade space-y-6 max-w-6xl mx-auto">
+
+          <!-- Cards de KPIs -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="card-hover bg-vinho text-creme rounded-3xl p-5 shadow-warm relative overflow-hidden">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-pessego">Custo Diário Real</span>
+                <div class="w-9 h-9 rounded-xl bg-coral/25 text-coral flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                </div>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="kpi-custo-dia" class="text-3xl font-extrabold tracking-tight">R$ 0,00</span>
+                <span class="text-xs text-pessego font-semibold">/ dia</span>
+              </div>
+              <p id="kpi-projecao-mes" class="text-xs text-pessego/90 mt-2 font-medium">
+                Projeção mensal: <strong class="text-creme">R$ 0,00</strong>
+              </p>
+            </div>
+
+            <div class="card-hover bg-pessego/65 border border-pessego rounded-3xl p-5 shadow-warm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-vinho/80">Autonomia Média</span>
+                <div class="w-9 h-9 rounded-xl bg-coral text-creme flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </div>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="kpi-autonomia" class="text-3xl font-extrabold text-vinho tracking-tight">0 dias</span>
+                <span class="text-xs text-vinho/75 font-bold">de comida</span>
+              </div>
+              <p class="text-xs text-vinho/80 mt-2 font-medium">
+                Calculado com <strong class="text-vinho">fator de cocção</strong> ativo
+              </p>
+            </div>
+
+            <div class="card-hover bg-white/75 border border-pessego rounded-3xl p-5 shadow-warm">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-bold uppercase tracking-wider text-vinho/80">Gasto no Mês</span>
+                <div class="w-9 h-9 rounded-xl bg-pessego text-vinho flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                </div>
+              </div>
+              <div class="flex items-baseline gap-1.5">
+                <span id="kpi-total-gasto" class="text-3xl font-extrabold text-vinho tracking-tight">R$ 0,00</span>
+              </div>
+              <div class="w-full bg-pessego/60 h-2 rounded-full mt-3 overflow-hidden">
+                <div id="kpi-teto-bar" class="bg-coral h-full rounded-full transition-all duration-500" style="width: 26%"></div>
+              </div>
+              <p id="kpi-teto-text" class="text-[11px] text-vinho/75 font-semibold mt-1">26% do teto mensal de R$ 600,00</p>
+            </div>
+          </div>
+
+          <!-- Alerta Inteligente de Reposição -->
+          <div id="alerta-card" class="bg-tomate/12 border-2 border-tomate/35 rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-tomate text-creme flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-extrabold uppercase tracking-wider bg-tomate text-creme px-2 py-0.5 rounded-md">Alerta de Reposição</span>
+                  <span class="text-xs font-bold text-vinho/75">Baseado na sua meta</span>
+                </div>
+                <h3 id="alerta-titulo" class="text-base font-extrabold text-vinho mt-1">Tudo em dia!</h3>
+                <p id="alerta-desc" class="text-xs sm:text-sm text-vinho/80 mt-0.5">Adicione itens na despensa para acompanhar a previsão.</p>
+              </div>
+            </div>
+            <button id="btn-go-despensa" class="btn-spring bg-vinho text-creme text-xs font-bold px-4 py-2.5 rounded-xl shrink-0 self-end sm:self-center">
+              Ver Despensa →
+            </button>
+          </div>
+
+          <!-- Grid Inferior -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div class="bg-white/75 border border-pessego rounded-3xl p-5 shadow-warm">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-base font-extrabold text-vinho">Peso no Orçamento por Grupo</h3>
+                  <p class="text-xs text-vinho/70">Quanto cada grupo nutricional representa no custo diário</p>
+                </div>
+                <span class="text-xs font-bold bg-pessego text-vinho px-2.5 py-1 rounded-lg">R$/dia</span>
+              </div>
+              <div id="category-bars" class="space-y-4"></div>
+            </div>
+
+            <div class="bg-white/75 border border-pessego rounded-3xl p-5 shadow-warm flex flex-col justify-between">
+              <div>
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h3 class="text-base font-extrabold text-vinho">Abater Consumo Diário</h3>
+                    <p class="text-xs text-vinho/70">Registre 1 dia de refeições da casa na despensa</p>
+                  </div>
+                  <span class="text-xl">🍽️</span>
+                </div>
+
+                <div class="bg-creme rounded-2xl p-4 border border-pessego/80 space-y-2.5 text-xs">
+                  <div class="flex justify-between font-semibold">
+                    <span class="text-vinho/80">Proteínas consumidas/dia:</span>
+                    <span id="sim-prot" class="font-extrabold text-vinho">500g prontos</span>
+                  </div>
+                  <div class="flex justify-between font-semibold">
+                    <span class="text-vinho/80">Carboidratos consumidos/dia:</span>
+                    <span id="sim-carb" class="font-extrabold text-vinho">350g prontos</span>
+                  </div>
+                  <div class="flex justify-between font-semibold">
+                    <span class="text-vinho/80">Café / Mercearia/dia:</span>
+                    <span id="sim-outros" class="font-extrabold text-vinho">30g / dia</span>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-simular-dia" class="btn-spring mt-4 w-full py-3.5 px-4 rounded-2xl bg-coral hover:bg-tomate text-creme font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-sm">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>Registrar +1 Dia de Consumo (Abater Estoque)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TELA 2: MINHA DESPENSA -->
+        <section id="view-despensa" class="hidden tab-fade space-y-5 max-w-6xl mx-auto">
+          <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-2 overflow-x-auto pb-1">
+              <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-extrabold bg-vinho text-creme" data-filter="todos">Todos os Itens</button>
+              <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Proteína">🥩 Proteínas</button>
+              <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Carboidrato">🍚 Grãos & Carbs</button>
+              <button class="filter-chip btn-spring px-3.5 py-2 rounded-xl text-xs font-bold bg-pessego/70 text-vinho hover:bg-pessego" data-filter="Mercearia">☕ Mercearia</button>
+            </div>
+            <span class="text-xs font-bold text-vinho/70">Rendimento já descontando perda/ganho de cocção</span>
+          </div>
+
+          <div id="despensa-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- TELA 3: REGRAS & NUTRIÇÃO -->
+        <section id="view-regras" class="hidden tab-fade space-y-6 max-w-6xl mx-auto">
+          <div class="bg-vinho text-creme rounded-3xl p-5 sm:p-6 shadow-warm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
+              <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider bg-coral text-vinho px-2.5 py-0.5 rounded-md">Motor de Regras</span>
+                <h3 class="text-lg sm:text-xl font-extrabold mt-1">Dite quanto a casa consome</h3>
+                <p class="text-xs text-pessego/90 mt-0.5">Ajuste os sliders abaixo ou escolha um perfil pronto. Todo o app recalcula na hora.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button data-preset="casal_fit" class="btn-preset btn-spring px-3 py-2 rounded-xl bg-tomate text-creme text-xs font-extrabold shadow-sm">💪 Casal Foco Proteína</button>
+                <button data-preset="economico" class="btn-preset btn-spring px-3 py-2 rounded-xl bg-creme/15 hover:bg-creme/25 text-creme text-xs font-bold">⚖️ Equilibrado</button>
+                <button data-preset="individual" class="btn-preset btn-spring px-3 py-2 rounded-xl bg-creme/15 hover:bg-creme/25 text-creme text-xs font-bold">🧑 1 Pessoa</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 sm:gap-4 pt-3 border-t border-pessego/20 text-center">
+              <div class="bg-creme/10 rounded-2xl p-2.5">
+                <span class="block text-[10px] uppercase text-pessego font-bold">Consumo Diário</span>
+                <strong id="rule-sum-day" class="text-sm sm:text-base font-extrabold">880g / dia</strong>
+              </div>
+              <div class="bg-creme/10 rounded-2xl p-2.5">
+                <span class="block text-[10px] uppercase text-pessego font-bold">Consumo Semanal</span>
+                <strong id="rule-sum-week" class="text-sm sm:text-base font-extrabold">6,16 kg / sem</strong>
+              </div>
+              <div class="bg-creme/10 rounded-2xl p-2.5">
+                <span class="block text-[10px] uppercase text-pessego font-bold">Consumo Mensal</span>
+                <strong id="rule-sum-month" class="text-sm sm:text-base font-extrabold">26,4 kg / mês</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="rules-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- TELA 4: MODO GÔNDOLA -->
+        <section id="view-gondola" class="hidden tab-fade space-y-5 max-w-6xl mx-auto">
+          <div class="bg-pessego/55 border border-pessego rounded-3xl p-5">
+            <h3 class="text-base sm:text-lg font-extrabold text-vinho">Comparador de Rendimento Real na Gôndola</h3>
+            <p class="text-xs sm:text-sm text-vinho/80 mt-0.5">
+              Está na dúvida entre dois cortes de carne ou embalagens diferentes? O app calcula o <strong>preço real do quilo pronto no prato</strong>.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Opção A -->
+            <div id="card-op-a" class="bg-white/85 border-2 border-pessego rounded-3xl p-5 shadow-warm transition-all">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-pessego text-vinho px-3 py-1 rounded-full">Opção A</span>
+                <span id="badge-win-a" class="hidden text-xs font-extrabold bg-emerald-600 text-white px-3 py-1 rounded-full">🏆 Mais Econômica</span>
+              </div>
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-vinho/80 mb-1">Nome do Produto</label>
+                  <input type="text" id="gond-a-nome" value="Coxa e Sobrecoxa c/ Osso" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-bold text-vinho focus:outline-none focus:border-tomate">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-vinho/80 mb-1">Preço (R$)</label>
+                    <input type="number" id="gond-a-preco" value="14.90" step="0.10" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-vinho/80 mb-1">Peso Bruto (g)</label>
+                    <input type="number" id="gond-a-peso" value="1000" step="50" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-vinho/80 mb-1">Rendimento Líquido (Sem osso + cocção)</label>
+                  <select id="gond-a-fator" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-xs font-bold text-vinho focus:outline-none focus:border-tomate">
+                    <option value="0.55" selected>55% — Carne c/ osso e pele (perde 45%)</option>
+                    <option value="0.75">75% — Carne limpa / Frango (perde 25%)</option>
+                    <option value="1.00">100% — Produto pronto / Industrializado</option>
+                    <option value="2.50">250% — Arroz / Grão que incha (rende 2,5x)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-pessego flex items-center justify-between">
+                <div>
+                  <span class="block text-[11px] font-bold text-vinho/70">Rendimento no prato:</span>
+                  <strong id="gond-a-liq" class="text-sm font-extrabold text-vinho">550g prontos</strong>
+                </div>
+                <div class="text-right">
+                  <span class="block text-[11px] font-bold text-vinho/70">Custo Real / Kg Pronto:</span>
+                  <strong id="gond-a-kg" class="text-lg font-extrabold text-tomate">R$ 27,09/kg</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Opção B -->
+            <div id="card-op-b" class="bg-white/85 border-2 border-pessego rounded-3xl p-5 shadow-warm transition-all">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-extrabold uppercase tracking-wider bg-pessego text-vinho px-3 py-1 rounded-full">Opção B</span>
+                <span id="badge-win-b" class="hidden text-xs font-extrabold bg-emerald-600 text-white px-3 py-1 rounded-full">🏆 Mais Econômica</span>
+              </div>
+              <div class="space-y-3">
+                <div>
+                  <label class="block text-xs font-bold text-vinho/80 mb-1">Nome do Produto</label>
+                  <input type="text" id="gond-b-nome" value="Filé de Peito Limpo" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-bold text-vinho focus:outline-none focus:border-tomate">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-vinho/80 mb-1">Preço (R$)</label>
+                    <input type="number" id="gond-b-preco" value="18.90" step="0.10" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-vinho/80 mb-1">Peso Bruto (g)</label>
+                    <input type="number" id="gond-b-peso" value="1000" step="50" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-vinho/80 mb-1">Rendimento Líquido (Sem osso + cocção)</label>
+                  <select id="gond-b-fator" class="gond-input w-full px-3.5 py-2.5 rounded-xl bg-creme border border-pessego text-xs font-bold text-vinho focus:outline-none focus:border-tomate">
+                    <option value="0.55">55% — Carne c/ osso e pele (perde 45%)</option>
+                    <option value="0.75" selected>75% — Carne limpa / Frango (perde 25%)</option>
+                    <option value="1.00">100% — Produto pronto / Industrializado</option>
+                    <option value="2.50">250% — Arroz / Grão que incha (rende 2,5x)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-pessego flex items-center justify-between">
+                <div>
+                  <span class="block text-[11px] font-bold text-vinho/70">Rendimento no prato:</span>
+                  <strong id="gond-b-liq" class="text-sm font-extrabold text-vinho">750g prontos</strong>
+                </div>
+                <div class="text-right">
+                  <span class="block text-[11px] font-bold text-vinho/70">Custo Real / Kg Pronto:</span>
+                  <strong id="gond-b-kg" class="text-lg font-extrabold text-tomate">R$ 25,20/kg</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-vinho text-creme rounded-3xl p-5 flex items-center gap-4 shadow-warm">
+            <div class="w-12 h-12 rounded-2xl bg-coral text-vinho flex items-center justify-center text-2xl shrink-0">💡</div>
+            <div>
+              <h4 id="veredito-titulo" class="text-sm sm:text-base font-extrabold">Filé de Peito Limpo compensa 7% a mais!</h4>
+              <p id="veredito-desc" class="text-xs text-pessego mt-0.5">Mesmo custando R$ 4,00 a mais na etiqueta, ele não tem osso e entrega 200g a mais de proteína pronta.</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- BOTTOM NAVIGATION BAR (Mobile) -->
+      <nav class="flex md:hidden bg-vinho text-creme px-2 pt-2.5 safe-bottom items-center justify-around border-t border-pessego/20 shrink-0 z-30">
+        <button data-tab="dashboard" class="nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl bg-tomate text-creme">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+          <span class="text-[10px] font-extrabold">Início</span>
+        </button>
+
+        <button data-tab="despensa" class="nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-pessego">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          <span class="text-[10px] font-bold">Despensa</span>
+        </button>
+
+        <button data-tab="regras" class="nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-pessego">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+          <span class="text-[10px] font-bold">Regras</span>
+        </button>
+
+        <button data-tab="gondola" class="nav-btn-mobile btn-spring flex flex-col items-center gap-1 px-3 py-1.5 rounded-xl text-pessego">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span class="text-[10px] font-bold">Gôndola</span>
+        </button>
+      </nav>
+    </main>
+  </div>
+
+  <!-- MODAL: LANÇAR NOVA COMPRA -->
+  <div id="modal-add" class="hidden fixed inset-0 z-50 bg-vinho/60 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-creme border-2 border-pessego w-full max-w-md rounded-3xl p-6 shadow-warm-lg modal-panel">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Nova Compra</span>
+          <h3 class="text-xl font-extrabold text-vinho">Lançar Compra no Mercado</h3>
+        </div>
+        <button id="btn-close-add" class="btn-spring w-9 h-9 rounded-xl bg-pessego/70 hover:bg-pessego text-vinho flex items-center justify-center font-extrabold">✕</button>
+      </div>
+
+      <form id="form-add-item" class="space-y-4">
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">O que você comprou?</label>
+          <input type="text" id="input-nome" required placeholder="Ex: Patinho Moído, Aveia, Ovos..." class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-bold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-vinho mb-1">Categoria / Regra</label>
+            <select id="input-cat" class="w-full px-3.5 py-3 rounded-2xl bg-white border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate">
+              <option value="Proteína">🥩 Proteína (0.75x)</option>
+              <option value="Carboidrato">🍚 Carboidrato (2.5x)</option>
+              <option value="Mercearia">☕ Mercearia (1.0x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-vinho mb-1">Peso Comprado (g)</label>
+            <input type="number" id="input-peso" required value="1000" min="50" step="50" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Valor Total Pago (R$)</label>
+          <input type="number" id="input-preco" required value="34.90" min="0.50" step="0.10" class="w-full px-4 py-3 rounded-2xl bg-white border border-pessego text-sm font-extrabold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <div class="bg-pessego/65 border border-coral/40 rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-vinho/80">Rendimento líquido estimado:</span>
+            <strong id="prev-liquido" class="font-extrabold text-vinho">750g prontos</strong>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-vinho/80">Vai durar na sua despensa:</span>
+            <strong id="prev-dias" class="font-extrabold text-tomate">+1,5 dias</strong>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-1.5 border-t border-vinho/10">
+            <span class="font-bold text-vinho/80">Impacto no seu custo diário:</span>
+            <strong id="prev-custo-dia" class="font-extrabold text-vinho">R$ 23,27 / dia</strong>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-spring w-full py-3.5 rounded-2xl bg-tomate text-creme font-extrabold text-sm shadow-btn flex items-center justify-center gap-2">
+          <span>Salvar na Despensa</span>
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIGURAR SINCRONIZAÇÃO NA NUVEM (SUPABASE) -->
+  <div id="modal-sync" class="hidden fixed inset-0 z-50 bg-vinho/60 backdrop-blur-xs flex items-center justify-center p-4 modal-backdrop">
+    <div class="bg-creme border-2 border-pessego w-full max-w-md rounded-3xl p-6 shadow-warm-lg modal-panel">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">PC ↔ Celular em Tempo Real</span>
+          <h3 class="text-xl font-extrabold text-vinho">Sincronização na Nuvem</h3>
+        </div>
+        <button id="btn-close-sync" class="btn-spring w-9 h-9 rounded-xl bg-pessego/70 hover:bg-pessego text-vinho flex items-center justify-center font-extrabold">✕</button>
+      </div>
+
+      <form id="form-sync-config" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Supabase Project URL</label>
+          <input type="url" id="sync-input-url" required placeholder="https://seu-projeto.supabase.co" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-xs font-bold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Supabase Anon Key</label>
+          <input type="password" id="sync-input-key" required placeholder="eyJhbGciOi..." class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-xs font-bold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-vinho mb-1">Código da Casa (use o mesmo no PC e Celular)</label>
+          <input type="text" id="sync-input-code" required placeholder="minha-casa-01" class="w-full px-3.5 py-2.5 rounded-2xl bg-white border border-pessego text-xs font-extrabold text-vinho focus:outline-none focus:border-tomate">
+        </div>
+
+        <p class="text-[11px] text-vinho/75 leading-relaxed bg-pessego/50 rounded-2xl p-3">
+          💡 Seus dados sempre ficam salvos localmente primeiro. Com a nuvem conectada, qualquer mudança sincroniza automaticamente entre o <strong>.exe</strong> e o <strong>.apk</strong>.
+        </p>
+
+        <div class="flex gap-2 pt-1">
+          <button type="submit" class="btn-spring flex-1 py-3 rounded-2xl bg-tomate text-creme font-extrabold text-xs sm:text-sm shadow-btn">
+            Conectar e Sincronizar
+          </button>
+          <button type="button" id="btn-disconnect-sync" class="btn-spring px-3.5 py-3 rounded-2xl bg-pessego/80 hover:bg-pessego text-vinho font-extrabold text-xs">
+            Desconectar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST DE FEEDBACK -->
+  <div id="toast-box" class="pointer-events-none fixed bottom-20 md:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2"></div>
+
+  <script type="module" src="/src/app.js"></script>
+</body>
+</html>
