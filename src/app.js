@@ -120,15 +120,82 @@ function closeSyncModal() {
   document.getElementById('modal-sync').classList.add('hidden');
 }
 
+let currentUpdateInfo = null;
+let isUpdatingNow = false;
+
 function openUpdateModal(info) {
+  currentUpdateInfo = info;
+  isUpdatingNow = false;
   document.getElementById('update-modal-title').textContent = `Nova versão v${info.latestVersion}`;
-  document.getElementById('update-modal-desc').textContent = `Você está na v${info.currentVersion}. Baixe a versão mais recente para ${info.platformLabel}.`;
-  document.getElementById('btn-download-update').href = info.downloadUrl;
+  document.getElementById('update-modal-desc').textContent = `Você está na v${info.currentVersion}. Clique abaixo para atualizar para a v${info.latestVersion} (${info.platformLabel}).`;
+  document.getElementById('update-progress-wrap').classList.add('hidden');
+  document.getElementById('update-progress-bar').style.width = '0%';
+  document.getElementById('update-progress-pct').textContent = '0%';
+  document.getElementById('update-progress-label').textContent = 'Baixando atualização...';
+  const btn = document.getElementById('btn-download-update');
+  btn.disabled = false;
+  btn.textContent = 'Atualizar Agora';
+  document.getElementById('btn-close-update').classList.remove('hidden');
   document.getElementById('modal-update').classList.remove('hidden');
 }
 
 function closeUpdateModal() {
+  if (isUpdatingNow) return;
   document.getElementById('modal-update').classList.add('hidden');
+}
+
+async function startInAppUpdate() {
+  if (!currentUpdateInfo || isUpdatingNow) return;
+  isUpdatingNow = true;
+
+  const btn = document.getElementById('btn-download-update');
+  const closeBtn = document.getElementById('btn-close-update');
+  const progWrap = document.getElementById('update-progress-wrap');
+  const progBar = document.getElementById('update-progress-bar');
+  const progPct = document.getElementById('update-progress-pct');
+  const progLabel = document.getElementById('update-progress-label');
+
+  btn.disabled = true;
+  btn.textContent = 'Atualizando...';
+  closeBtn.classList.add('hidden');
+  progWrap.classList.remove('hidden');
+
+  // Windows (.exe) — download nativo com progresso + substituição e reinício automático
+  if (window.electronUpdater) {
+    const offProgress = window.electronUpdater.onProgress(({ percent }) => {
+      progBar.style.width = `${percent}%`;
+      progPct.textContent = `${percent}%`;
+      if (percent >= 100) {
+        progLabel.textContent = 'Instalando e reiniciando...';
+      }
+    });
+
+    const result = await window.electronUpdater.downloadAndInstall(currentUpdateInfo.downloadUrl);
+    offProgress();
+
+    if (!result.ok) {
+      isUpdatingNow = false;
+      btn.disabled = false;
+      btn.textContent = 'Tentar Novamente';
+      closeBtn.classList.remove('hidden');
+      progLabel.textContent = `Erro: ${result.error || 'falha no download'}`;
+      showToast('⚠️ Erro ao baixar atualização.');
+    }
+    return;
+  }
+
+  // Android (.apk) ou Web — inicia download direto do arquivo sem abrir o site
+  progLabel.textContent = 'Iniciando download do APK...';
+  progBar.style.width = '100%';
+  progPct.textContent = 'OK';
+  window.location.href = currentUpdateInfo.downloadUrl;
+  setTimeout(() => {
+    isUpdatingNow = false;
+    btn.disabled = false;
+    btn.textContent = 'Baixar Novamente';
+    closeBtn.classList.remove('hidden');
+    progLabel.textContent = 'Download iniciado! Toque na notificação para instalar.';
+  }, 1800);
 }
 
 async function handleCheckUpdates(manual = false) {
@@ -741,6 +808,7 @@ function init() {
     closeSyncModal();
     handleCheckUpdates(true);
   });
+  document.getElementById('btn-download-update').addEventListener('click', startInAppUpdate);
   document.getElementById('btn-close-update').addEventListener('click', closeUpdateModal);
   document.getElementById('modal-update').addEventListener('click', (e) => {
     if (e.target.id === 'modal-update') closeUpdateModal();

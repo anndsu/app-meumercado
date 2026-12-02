@@ -591,13 +591,25 @@
       <span class="text-[11px] font-extrabold uppercase tracking-wider text-tomate">Atualização Disponível</span>
       <h3 id="update-modal-title" class="text-xl font-extrabold text-vinho mt-1">Nova versão v1.0.2</h3>
       <p id="update-modal-desc" class="text-xs text-vinho/80 mt-2 leading-relaxed">
-        Uma nova versão do Meu Mercado está pronta para download.
+        Uma nova versão do Meu Mercado está pronta para instalar.
       </p>
-      <div class="flex gap-2 mt-5">
-        <a id="btn-download-update" href="#" target="_blank" rel="noopener noreferrer" class="btn-spring flex-1 py-3 rounded-2xl bg-tomate text-creme font-extrabold text-xs sm:text-sm shadow-btn flex items-center justify-center gap-1.5">
-          <span>Baixar Agora</span>
-        </a>
-        <button id="btn-close-update" class="btn-spring px-4 py-3 rounded-2xl bg-pessego/80 hover:bg-pessego text-vinho font-extrabold text-xs">
+
+      <!-- Barra de progresso do download in-app -->
+      <div id="update-progress-wrap" class="hidden mt-4 text-left">
+        <div class="flex justify-between text-[11px] font-extrabold text-vinho mb-1">
+          <span id="update-progress-label">Baixando atualização...</span>
+          <span id="update-progress-pct">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-pessego/70 rounded-full overflow-hidden">
+          <div id="update-progress-bar" class="h-full bg-gradient-to-r from-coral to-tomate rounded-full transition-all duration-200" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div id="update-actions" class="flex gap-2 mt-5">
+        <button id="btn-download-update" type="button" class="btn-spring flex-1 py-3 rounded-2xl bg-tomate text-creme font-extrabold text-xs sm:text-sm shadow-btn flex items-center justify-center gap-1.5">
+          <span>Atualizar Agora</span>
+        </button>
+        <button id="btn-close-update" type="button" class="btn-spring px-4 py-3 rounded-2xl bg-pessego/80 hover:bg-pessego text-vinho font-extrabold text-xs">
           Depois
         </button>
       </div>

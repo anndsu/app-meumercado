@@ -1,6 +1,6 @@
 {
   "name": "meu-mercado",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",
@@ -21,6 +21,7 @@
     "files": [
       "dist/**/*",
       "electron/main.cjs",
+      "electron/preload.cjs",
       "package.json"
     ],
     "win": {
