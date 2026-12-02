@@ -46,10 +46,12 @@ async function pickAvailableGeminiModel(key) {
       const models = (list.models || [])
         .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
         .map((m) => String(m.name || '').replace(/^models\//, ''));
-      const preferred =
-        models.find((n) => n.includes('flash') && !n.includes('audio') && !n.includes('tts')) ||
-        models.find((n) => n.startsWith('gemini-'));
-      if (preferred) return [preferred, ...candidates.filter((c) => c !== preferred)];
+      const flashModels = models.filter(
+        (n) => n.includes('flash') && !n.includes('audio') && !n.includes('tts') && !n.includes('image')
+      );
+      if (flashModels.length > 0) {
+        return [...new Set([...flashModels, ...candidates])];
+      }
     }
   } catch {
     // usa fallback
@@ -124,7 +126,7 @@ Retorne APENAS um JSON válido no formato:
     if (res.status === 400 || res.status === 403) {
       throw new Error('Gemini API Key inválida ou sem permissão. Verifique sua chave no Google AI Studio.');
     }
-    if (res.status !== 404) {
+    if (res.status !== 404 && res.status !== 429 && res.status !== 503) {
       throw new Error(`Erro na IA (${res.status}): ${lastErr.slice(0, 120)}`);
     }
   }
