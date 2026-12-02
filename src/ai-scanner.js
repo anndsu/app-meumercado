@@ -35,6 +35,28 @@ export function fileToBase64(file) {
   });
 }
 
+async function pickAvailableGeminiModel(key) {
+  const candidates = ['gemini-flash-latest', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`
+    );
+    if (res.ok) {
+      const list = await res.json();
+      const models = (list.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => String(m.name || '').replace(/^models\//, ''));
+      const preferred =
+        models.find((n) => n.includes('flash') && !n.includes('audio') && !n.includes('tts')) ||
+        models.find((n) => n.startsWith('gemini-'));
+      if (preferred) return [preferred, ...candidates.filter((c) => c !== preferred)];
+    }
+  } catch {
+    // usa fallback
+  }
+  return candidates;
+}
+
 export async function analyzeReceiptImage({ base64, mimeType, apiKey }) {
   const key = (apiKey || getGeminiApiKey()).trim();
   if (!key) {
@@ -67,38 +89,48 @@ Retorne APENAS um JSON válido no formato:
   ]
 }`;
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
+  const modelsToTry = await pickAvailableGeminiModel(key);
+  let res = null;
+  let lastErr = '';
 
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: prompt },
-            {
-              inline_data: {
-                mime_type: mimeType,
-                data: base64
+  for (const modelName of modelsToTry) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(key)}`;
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              {
+                inline_data: {
+                  mime_type: mimeType,
+                  data: base64
+                }
               }
-            }
-          ]
+            ]
+          }
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json'
         }
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        responseMimeType: 'application/json'
-      }
-    })
-  });
+      })
+    });
 
-  if (!res.ok) {
-    const errBody = await res.text().catch(() => '');
+    if (res.ok) break;
+    lastErr = await res.text().catch(() => '');
     if (res.status === 400 || res.status === 403) {
       throw new Error('Gemini API Key inválida ou sem permissão. Verifique sua chave no Google AI Studio.');
     }
-    throw new Error(`Erro na IA (${res.status}): ${errBody.slice(0, 120)}`);
+    if (res.status !== 404) {
+      throw new Error(`Erro na IA (${res.status}): ${lastErr.slice(0, 120)}`);
+    }
+  }
+
+  if (!res || !res.ok) {
+    throw new Error(`Nenhum modelo Gemini disponível (${res?.status || 'erro'}): ${lastErr.slice(0, 120)}`);
   }
 
   const data = await res.json();
